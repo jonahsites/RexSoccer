@@ -79,9 +79,9 @@ export const FrameworkSection = ({
       <div className="max-w-7xl mx-auto relative z-10">
         {/* Section Header */}
         <SectionReveal className="text-center max-w-3xl mx-auto mb-16 md:mb-20">
-          <div className="inline-flex items-center justify-center px-5 py-2 rounded-full bg-zinc-900 border border-white/10 mb-8 shadow-inner">
-            <span className="text-xs font-black uppercase tracking-[0.25em] text-ice-blue">{badgeText.replace(/^\/\/\s*/, '')}</span>
-          </div>
+          <span className="text-ice-blue font-black uppercase tracking-[0.25em] text-xs mb-6 block">
+            {badgeText.replace(/^\/\/\s*/, '')}
+          </span>
           <h2 className="text-4xl md:text-5xl lg:text-6xl font-black tracking-tighter text-white uppercase leading-[1.05]">
             {title}
           </h2>
