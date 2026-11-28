@@ -24,7 +24,7 @@ export const PricingSection = ({
   bookingUrl?: string;
   key?: React.Key;
 }) => {
-  const [activeTab, setActiveTab] = useState<'private' | 'duo' | 'group'>('private');
+  const [activeTab, setActiveTab] = useState<'private' | 'duo' | 'trio' | 'group'>('private');
   const [showCalendar, setShowCalendar] = useState(false);
 
   const handleBook = () => {
@@ -42,7 +42,7 @@ export const PricingSection = ({
           </span>
 
           {/* Tab Selector */}
-          <div className="flex items-center justify-center gap-3 mb-10">
+          <div className="flex flex-wrap items-center justify-center gap-3 mb-10">
             <button
               onClick={() => setActiveTab('private')}
               className={`px-6 py-2.5 rounded-full text-xs font-black uppercase tracking-widest transition-all duration-300 ${
@@ -62,6 +62,16 @@ export const PricingSection = ({
               }`}
             >
               Duo
+            </button>
+            <button
+              onClick={() => setActiveTab('trio')}
+              className={`px-6 py-2.5 rounded-full text-xs font-black uppercase tracking-widest transition-all duration-300 ${
+                activeTab === 'trio'
+                  ? 'bg-white text-black shadow-lg shadow-white/10 scale-105'
+                  : 'bg-zinc-900/90 text-white/50 border border-white/5 hover:text-white hover:border-white/20'
+              }`}
+            >
+              Trio
             </button>
             <button
               onClick={() => setActiveTab('group')}
@@ -111,6 +121,23 @@ export const PricingSection = ({
             </motion.div>
           )}
 
+          {activeTab === 'trio' && (
+            <motion.div
+              key="trio-header"
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.3 }}
+            >
+              <h2 className="text-5xl md:text-8xl font-black mb-6 tracking-tight text-white uppercase font-display">
+                TRIO TRAINING
+              </h2>
+              <p className="text-white/60 text-base md:text-lg font-normal max-w-2xl mx-auto leading-relaxed">
+                Small-group training for 3 players. High-tempo combinations, positional play, and competitive game-speed
+                reps.
+              </p>
+            </motion.div>
+          )}
+
           {activeTab === 'group' && (
             <motion.div
               key="group-header"
@@ -122,7 +149,7 @@ export const PricingSection = ({
                 GROUP TRAINING
               </h2>
               <p className="text-white/60 text-base md:text-lg font-normal max-w-2xl mx-auto leading-relaxed">
-                Small group environment (3+ players) for tactical awareness, positional understanding, and game-speed drills.
+                Small group environment (4+ players) for tactical awareness, positional understanding, and game-speed drills.
               </p>
             </motion.div>
           )}
@@ -217,6 +244,33 @@ export const PricingSection = ({
           </motion.div>
         )}
 
+        {/* Trio Cards */}
+        {activeTab === 'trio' && (
+          <motion.div
+            key="trio-cards"
+            initial={{ opacity: 0, y: 15 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.35 }}
+            className="max-w-md mx-auto mb-24"
+          >
+            <div className="p-8 md:p-10 rounded-[2.5rem] bg-[#f5f5f7] text-black shadow-2xl flex flex-col justify-between items-center text-center transition-all duration-300 hover:-translate-y-1 min-h-[380px]">
+              <span className="text-zinc-600 font-bold text-sm tracking-tight">1 trio session</span>
+              <div className="my-6">
+                <span className="text-6xl md:text-7xl font-black font-display tracking-tight text-black">$35</span>
+                <span className="block text-[11px] font-bold text-zinc-500 uppercase tracking-widest mt-2">
+                  Per Player • $105 Total Session Rate
+                </span>
+              </div>
+              <button
+                onClick={handleBook}
+                className="w-full py-4 px-6 rounded-full font-black text-xs uppercase tracking-widest bg-ice-blue text-black hover:bg-black hover:text-white transition-all duration-300 flex items-center justify-center gap-1.5 shadow-md group"
+              >
+                BOOK NOW <ChevronRight className="w-4 h-4 group-hover:translate-x-0.5 transition-transform" />
+              </button>
+            </div>
+          </motion.div>
+        )}
+
         {/* Group Cards */}
         {activeTab === 'group' && (
           <motion.div
@@ -231,7 +285,7 @@ export const PricingSection = ({
               <div className="my-6">
                 <span className="text-6xl md:text-7xl font-black font-display tracking-tight text-black">$30</span>
                 <span className="block text-[11px] font-bold text-zinc-500 uppercase tracking-widest mt-2">
-                  Per Player • 3+ Players
+                  Per Player • 4+ Players
                 </span>
               </div>
               <button
