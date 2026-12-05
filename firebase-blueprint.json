@@ -38,6 +38,19 @@
         "createdAt": { "type": "string", "format": "date-time", "description": "When the message was sent" }
       },
       "required": ["name", "email", "message", "createdAt"]
+    },
+    "site_settings": {
+      "title": "Site Settings",
+      "description": "Live published website content, layout configuration, and custom template pages",
+      "type": "object",
+      "properties": {
+        "content": { "type": "object", "description": "Website section and built-in page content" },
+        "hiddenPages": { "type": "array", "description": "Built-in page IDs removed from navigation" },
+        "customPages": { "type": "array", "description": "Custom pages created from templates" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Last published timestamp" },
+        "updatedBy": { "type": "string", "description": "Admin UID who published the update" }
+      },
+      "required": ["content", "hiddenPages", "customPages", "updatedAt", "updatedBy"]
     }
   },
   "firestore": {
@@ -52,6 +65,10 @@
     "/contact_messages/{messageId}": {
       "schema": "contact_messages",
       "description": "Contact form submissions"
+    },
+    "/site_settings/{settingId}": {
+      "schema": "site_settings",
+      "description": "Published live website configuration and custom pages"
     }
   }
 }

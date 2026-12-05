@@ -4,6 +4,8 @@ import { ArrowRight, Trophy, Flame } from 'lucide-react';
 import { Builder } from '@builder.io/react';
 import { SectionReveal } from './common';
 import { Footer } from './Footer';
+import { useSiteContent } from '../../contexts/SiteContentContext';
+import { EditableMediaOverlay, EditableText } from '../console/Editable';
 
 export const AboutPage = ({
   onBack = () => window.dispatchEvent(new CustomEvent('changePage', { detail: 'home' })),
@@ -13,7 +15,11 @@ export const AboutPage = ({
   backgroundColor?: string;
   key?: React.Key;
 }) => {
+  const { siteConfig, updateDraftContent, canEdit } = useSiteContent();
+  const about = siteConfig.content.about;
+
   const handleLearnMore = () => {
+    if (canEdit) return;
     window.dispatchEvent(new CustomEvent('changePage', { detail: 'vision' }));
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
@@ -34,31 +40,58 @@ export const AboutPage = ({
             <ArrowRight className="w-4 h-4 rotate-180 group-hover:-translate-x-1 transition-transform text-ice-blue" /> Back to Home
           </button>
           
-          <span className="text-[11px] font-mono tracking-widest text-ice-blue uppercase font-bold hidden sm:inline-block">
-            REX SOCCER TRAINING
-          </span>
+          <EditableText
+            as="span"
+            label="About Top Brand"
+            value={about.topBrand}
+            onSave={(val) =>
+              updateDraftContent((prev) => ({
+                ...prev,
+                about: { ...prev.about, topBrand: val },
+              }))
+            }
+            className="text-[11px] font-mono tracking-widest text-ice-blue uppercase font-bold hidden sm:inline-block"
+          />
         </div>
 
         <SectionReveal>
           <div className="relative">
-            {/* Ambient Background Watermark */}
             <h2 className="text-[6rem] md:text-[11rem] lg:text-[13rem] font-black leading-none tracking-tighter text-white uppercase opacity-[0.03] absolute -top-16 md:-top-24 left-0 w-full text-center pointer-events-none select-none overflow-hidden whitespace-nowrap">
-              ABOUT
+              {about.watermark}
             </h2>
 
-            {/* Main Headline (Scaled down as requested) */}
-            <h2 className="text-3xl md:text-5xl lg:text-6xl font-black mb-4 tracking-tight text-white uppercase text-center relative z-20 leading-tight">
-              ABOUT <span className="text-ice-blue">REX.</span>
-            </h2>
+            <EditableText
+              as="h2"
+              label="About Headline"
+              value={about.headline}
+              richAccent
+              onSave={(val) =>
+                updateDraftContent((prev) => ({
+                  ...prev,
+                  about: { ...prev.about, headline: val },
+                }))
+              }
+              className="text-3xl md:text-5xl lg:text-6xl font-black mb-4 tracking-tight text-white uppercase text-center relative z-20 leading-tight block"
+            />
 
-            <p className="text-center text-white/50 text-sm md:text-base font-light tracking-wide max-w-xl mx-auto relative z-20">
-              The philosophy, professional standards, and international experience shaping the next generation of soccer.
-            </p>
+            <EditableText
+              as="p"
+              label="About Subheadline"
+              value={about.subheadline}
+              multiline
+              onSave={(val) =>
+                updateDraftContent((prev) => ({
+                  ...prev,
+                  about: { ...prev.about, subheadline: val },
+                }))
+              }
+              className="text-center text-white/50 text-sm md:text-base font-light tracking-wide max-w-xl mx-auto relative z-20 block"
+            />
           </div>
         </SectionReveal>
       </div>
 
-      {/* Section 1: Train With Purpose (Founder, Story, Metrics & Portrait) */}
+      {/* Section 1: Train With Purpose */}
       <section className="relative py-12 md:py-20 px-6 z-10">
         <div className="max-w-7xl mx-auto">
           <div className="grid lg:grid-cols-12 gap-12 lg:gap-16 items-center">
@@ -66,40 +99,86 @@ export const AboutPage = ({
             {/* Left Content Column (7 cols) */}
             <div className="lg:col-span-7 space-y-8">
               <SectionReveal>
-                <h3 className="text-4xl md:text-6xl lg:text-7xl font-black leading-[0.95] tracking-tighter text-white uppercase mb-6">
-                  TRAIN WITH <span className="text-ice-blue">PURPOSE.</span>
-                </h3>
+                <EditableText
+                  as="h3"
+                  label="Section 1 Title"
+                  value={about.section1Title}
+                  richAccent
+                  onSave={(val) =>
+                    updateDraftContent((prev) => ({
+                      ...prev,
+                      about: { ...prev.about, section1Title: val },
+                    }))
+                  }
+                  className="text-4xl md:text-6xl lg:text-7xl font-black leading-[0.95] tracking-tighter text-white uppercase mb-6 block"
+                />
 
                 <div className="space-y-6 text-white/70 text-base md:text-lg font-normal leading-relaxed">
-                  <p className="border-l-2 border-ice-blue/40 pl-4 py-0.5 text-white/90">
-                    REX Soccer was founded in 2025 by professional and NCAA Division I player, and Panama Youth National Team member, <span className="text-ice-blue font-semibold">Faqir Raza</span>. Built from top-level competition and international experience, REX Soccer is designed for players who don’t just need more practice—they need <span className="text-ice-blue font-semibold">specialized</span> training.
-                  </p>
-                  <p>
-                    Every session at REX is laser-focused, built around game-specific demands and the exact weaknesses holding a player back. No wasted reps, no generic drills—everything we do directly elevates match performance.
-                  </p>
-                  <p>
-                    We develop technical precision, faster decision-making, speed, and discipline—qualities that separate players over time. Most players train hard. Few train with <span className="text-ice-blue font-semibold">purpose</span>.
-                  </p>
+                  {about.section1Paragraphs.map((para, idx) => (
+                    <EditableText
+                      key={idx}
+                      as="p"
+                      label={`Section 1 Paragraph ${idx + 1}`}
+                      value={para}
+                      multiline
+                      richAccent
+                      accentClassName="text-ice-blue font-semibold"
+                      onSave={(val) =>
+                        updateDraftContent((prev) => ({
+                          ...prev,
+                          about: {
+                            ...prev.about,
+                            section1Paragraphs: prev.about.section1Paragraphs.map((p, i) =>
+                              i === idx ? val : p
+                            ),
+                          },
+                        }))
+                      }
+                      className={idx === 0 ? "border-l-2 border-ice-blue/40 pl-4 py-0.5 text-white/90 block" : "block"}
+                    />
+                  ))}
                 </div>
 
                 {/* Key Metrics / Stats Cards */}
                 <div className="grid grid-cols-2 gap-4 pt-6 max-w-lg">
-                  <div className="bg-zinc-900/80 border border-white/10 rounded-2xl p-5 hover:border-ice-blue/40 transition-colors backdrop-blur-sm">
-                    <span className="block text-4xl md:text-5xl font-black text-white tracking-tight mb-1">
-                      20+
-                    </span>
-                    <span className="text-[11px] uppercase tracking-widest text-ice-blue font-mono font-bold flex items-center gap-1.5">
-                      <Trophy className="w-3 h-3" /> Years Experience
-                    </span>
-                  </div>
-                  <div className="bg-zinc-900/80 border border-white/10 rounded-2xl p-5 hover:border-ice-blue/40 transition-colors backdrop-blur-sm">
-                    <span className="block text-4xl md:text-5xl font-black text-white tracking-tight mb-1">
-                      Elite
-                    </span>
-                    <span className="text-[11px] uppercase tracking-widest text-ice-blue font-mono font-bold flex items-center gap-1.5">
-                      <Flame className="w-3 h-3" /> Standards
-                    </span>
-                  </div>
+                  {about.stats.map((stat, idx) => (
+                    <div
+                      key={idx}
+                      className="bg-zinc-900/80 border border-white/10 rounded-2xl p-5 hover:border-ice-blue/40 transition-colors backdrop-blur-sm"
+                    >
+                      <EditableText
+                        as="span"
+                        label={`Stat ${idx + 1} Value`}
+                        value={stat.value}
+                        onSave={(val) =>
+                          updateDraftContent((prev) => ({
+                            ...prev,
+                            about: {
+                              ...prev.about,
+                              stats: prev.about.stats.map((s, i) => (i === idx ? { ...s, value: val } : s)),
+                            },
+                          }))
+                        }
+                        className="block text-4xl md:text-5xl font-black text-white tracking-tight mb-1"
+                      />
+                      <span className="text-[11px] uppercase tracking-widest text-ice-blue font-mono font-bold flex items-center gap-1.5">
+                        {idx === 0 ? <Trophy className="w-3 h-3" /> : <Flame className="w-3 h-3" />}
+                        <EditableText
+                          label={`Stat ${idx + 1} Label`}
+                          value={stat.label}
+                          onSave={(val) =>
+                            updateDraftContent((prev) => ({
+                              ...prev,
+                              about: {
+                                ...prev.about,
+                                stats: prev.about.stats.map((s, i) => (i === idx ? { ...s, label: val } : s)),
+                              },
+                            }))
+                          }
+                        />
+                      </span>
+                    </div>
+                  ))}
                 </div>
               </SectionReveal>
             </div>
@@ -109,14 +188,24 @@ export const AboutPage = ({
               <SectionReveal yOffset={40}>
                 <div className="relative aspect-[4/5] rounded-[2.5rem] overflow-hidden bg-zinc-950 border border-white/10 shadow-[0_25px_60px_rgba(0,0,0,0.85)] group">
                   <img 
-                    src="https://lh3.googleusercontent.com/d/1jdej0iD9FEi54lTyWgxPqBndBoXH7nMa" 
+                    src={about.coachImage} 
                     alt="Coach Faqir Raza"
                     className="w-full h-full object-cover transition-transform duration-1000 ease-out group-hover:scale-105"
                     referrerPolicy="no-referrer"
                   />
+
+                  <EditableMediaOverlay
+                    src={about.coachImage}
+                    label="Coach Portrait"
+                    onSave={(nextUrl) =>
+                      updateDraftContent((prev) => ({
+                        ...prev,
+                        about: { ...prev.about, coachImage: nextUrl },
+                      }))
+                    }
+                  />
                   
-                  {/* Atmospheric Gradients */}
-                  <div className="absolute inset-0 bg-gradient-to-t from-black via-black/20 to-transparent opacity-80" />
+                  <div className="absolute inset-0 bg-gradient-to-t from-black via-black/20 to-transparent opacity-80 pointer-events-none" />
                   <div className="absolute inset-0 ring-1 ring-inset ring-white/10 rounded-[2.5rem] pointer-events-none" />
                 </div>
               </SectionReveal>
@@ -131,7 +220,7 @@ export const AboutPage = ({
         <div className="w-full h-px bg-gradient-to-r from-transparent via-white/15 to-transparent" />
       </div>
 
-      {/* Section 2: Fixing the U.S. Youth System (Mission, Philosophy & Vision CTA) */}
+      {/* Section 2: Fixing the Youth System */}
       <section className="relative py-16 md:py-24 px-6 z-10">
         <div className="max-w-7xl mx-auto">
           <div className="grid lg:grid-cols-12 gap-12 lg:gap-16 items-center">
@@ -141,18 +230,36 @@ export const AboutPage = ({
               <SectionReveal yOffset={40} className="w-full max-w-[425px] lg:mr-[-1rem]">
                 <div className="relative aspect-[10.2/16] rounded-[2.5rem] overflow-hidden bg-zinc-950 border border-white/10 shadow-[0_25px_60px_rgba(0,0,0,0.85)] group">
                   <img 
-                    src="https://lh3.googleusercontent.com/d/1bIRqt6PKuxzBpde8q-EjC4HkoHzG7mQu" 
+                    src={about.section2Image} 
                     alt="Youth Development Training" 
                     className="w-full h-full object-fill transition-transform duration-1000 ease-out group-hover:scale-105"
                     referrerPolicy="no-referrer"
                   />
+
+                  <EditableMediaOverlay
+                    src={about.section2Image}
+                    label="Section 2 Photo"
+                    onSave={(nextUrl) =>
+                      updateDraftContent((prev) => ({
+                        ...prev,
+                        about: { ...prev.about, section2Image: nextUrl },
+                      }))
+                    }
+                  />
                   
-                  {/* Ambient Ring */}
                   <div className="absolute inset-0 ring-1 ring-inset ring-white/10 rounded-[2.5rem] pointer-events-none" />
 
-                  {/* Corner Accent Badge */}
                   <div className="absolute top-5 left-5 px-3.5 py-1.5 rounded-full bg-black/60 backdrop-blur-md border border-white/10 text-[10px] font-mono tracking-widest uppercase text-ice-blue font-bold">
-                    HIGH PERFORMANCE
+                    <EditableText
+                      label="Photo Corner Badge"
+                      value={about.section2Badge}
+                      onSave={(val) =>
+                        updateDraftContent((prev) => ({
+                          ...prev,
+                          about: { ...prev.about, section2Badge: val },
+                        }))
+                      }
+                    />
                   </div>
                 </div>
               </SectionReveal>
@@ -161,20 +268,43 @@ export const AboutPage = ({
             {/* Right Content Column (7 cols) */}
             <div className="lg:col-span-7 space-y-8">
               <SectionReveal>
-                <h3 className="text-4xl md:text-6xl lg:text-7xl font-black leading-[0.95] tracking-tighter text-white uppercase mb-6">
-                  FIXING THE <br /><span className="text-ice-blue">YOUTH</span> SYSTEM.
-                </h3>
+                <EditableText
+                  as="h3"
+                  label="Section 2 Title"
+                  value={about.section2Title}
+                  multiline
+                  richAccent
+                  onSave={(val) =>
+                    updateDraftContent((prev) => ({
+                      ...prev,
+                      about: { ...prev.about, section2Title: val },
+                    }))
+                  }
+                  className="text-4xl md:text-6xl lg:text-7xl font-black leading-[0.95] tracking-tighter text-white uppercase mb-6 block"
+                />
 
                 <div className="space-y-6 text-white/70 text-base md:text-lg font-normal leading-relaxed">
-                  <p>
-                    At REX Soccer, our mission is to bring professional-level training to youth soccer, focusing on the details that make the difference between a good player and an elite one.
-                  </p>
-                  <p className="border-l-2 border-ice-blue/40 pl-4 py-0.5 text-white/90">
-                    We believe that technical mastery is only half the battle. Our philosophy centers on improving &quot;Football IQ&quot;—teaching players how to read the game, anticipate movements, and make split-second decisions under pressure.
-                  </p>
-                  <p>
-                    Whether it&apos;s field player development or specialized goalkeeper training, we foster a culture of discipline and a relentless passion for self-improvement.
-                  </p>
+                  {about.section2Paragraphs.map((para, idx) => (
+                    <EditableText
+                      key={idx}
+                      as="p"
+                      label={`Section 2 Paragraph ${idx + 1}`}
+                      value={para}
+                      multiline
+                      onSave={(val) =>
+                        updateDraftContent((prev) => ({
+                          ...prev,
+                          about: {
+                            ...prev.about,
+                            section2Paragraphs: prev.about.section2Paragraphs.map((p, i) =>
+                              i === idx ? val : p
+                            ),
+                          },
+                        }))
+                      }
+                      className={idx === 1 ? "border-l-2 border-ice-blue/40 pl-4 py-0.5 text-white/90 block" : "block"}
+                    />
+                  ))}
                 </div>
 
                 {/* Interactive Action Button */}
@@ -185,7 +315,17 @@ export const AboutPage = ({
                     onClick={handleLearnMore}
                     className="bg-white text-black hover:bg-ice-blue px-8 py-4 rounded-full font-black uppercase tracking-widest text-xs transition-all shadow-xl flex items-center gap-2.5 cursor-pointer group"
                   >
-                    Learn More <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
+                    <EditableText
+                      label="About CTA Button"
+                      value={about.ctaText}
+                      onSave={(val) =>
+                        updateDraftContent((prev) => ({
+                          ...prev,
+                          about: { ...prev.about, ctaText: val },
+                        }))
+                      }
+                    />
+                    <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
                   </motion.button>
                 </div>
               </SectionReveal>
@@ -195,7 +335,6 @@ export const AboutPage = ({
         </div>
       </section>
 
-      {/* Full Footer */}
       <Footer backgroundColor="bg-black" />
     </div>
   );
@@ -203,7 +342,5 @@ export const AboutPage = ({
 
 Builder.registerComponent(AboutPage, {
   name: 'AboutPage',
-  inputs: [
-    { name: 'backgroundColor', type: 'string', defaultValue: 'bg-black' },
-  ],
+  inputs: [],
 });

@@ -1,22 +1,30 @@
-// Trigger Vercel build redeployment
 import React from 'react';
 import { motion } from 'motion/react';
-import { ArrowRight } from 'lucide-react';
+import { ArrowRight, Plus, Trash2 } from 'lucide-react';
 import { Builder } from '@builder.io/react';
+import { useSiteContent } from '../../contexts/SiteContentContext';
+import { EditableMediaOverlay, EditableText } from '../console/Editable';
 
 export const TeamPage = ({
   onBack = () => window.dispatchEvent(new CustomEvent('changePage', { detail: 'home' })),
-  title = "The <span class=\"text-ice-blue\">Team.</span>",
-  team = [
-    { name: "Faqir Raza", role: "CEO/Trainer", bio: "Former NCAA D1 player with professional international experience.", img: "https://lh3.googleusercontent.com/d/1xmV6bXMQPDeDCGxdxBDsZh-Au6IHe__N" },
-  ],
   backgroundColor = "bg-black",
 }: {
   onBack?: () => void;
-  title?: string;
-  team?: { name: string, role: string, bio: string, img: string }[];
   backgroundColor?: string;
 }) => {
+  const { siteConfig, updateDraftContent, canEdit } = useSiteContent();
+  const teamData = siteConfig.content.team;
+
+  const updateMember = (index: number, field: 'name' | 'role' | 'bio' | 'img', value: string) => {
+    updateDraftContent((prev) => ({
+      ...prev,
+      team: {
+        ...prev.team,
+        members: prev.team.members.map((m, i) => (i === index ? { ...m, [field]: value } : m)),
+      },
+    }));
+  };
+
   return (
     <motion.div 
       initial={{ opacity: 0 }}
@@ -29,13 +37,22 @@ export const TeamPage = ({
           <ArrowRight className="w-4 h-4 rotate-180 group-hover:-translate-x-1 transition-transform" /> Back to Home
         </button>
         
-        <h2 
-          className="text-4xl md:text-8xl font-black mb-16 tracking-tighter text-white uppercase"
-          dangerouslySetInnerHTML={{ __html: title }}
+        <EditableText
+          as="h2"
+          label="Team Page Title"
+          value={teamData.title}
+          richAccent
+          onSave={(val) =>
+            updateDraftContent((prev) => ({
+              ...prev,
+              team: { ...prev.team, title: val },
+            }))
+          }
+          className="text-4xl md:text-8xl font-black mb-16 tracking-tighter text-white uppercase block"
         />
 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-12 lg:gap-16 xl:gap-24">
-          {team.map((member, i) => (
+          {teamData.members.map((member, i) => (
             <motion.div 
               key={i}
               initial={{ opacity: 0, y: 20 }}
@@ -43,28 +60,95 @@ export const TeamPage = ({
               transition={{ delay: i * 0.1 }}
               className="relative aspect-[4/5] overflow-hidden border border-white/10 group bg-zinc-900"
             >
+              {canEdit && teamData.members.length > 1 && (
+                <button
+                  type="button"
+                  onClick={() =>
+                    updateDraftContent((prev) => ({
+                      ...prev,
+                      team: {
+                        ...prev.team,
+                        members: prev.team.members.filter((_, idx) => idx !== i),
+                      },
+                    }))
+                  }
+                  className="absolute top-3 left-3 z-40 p-2 rounded-full bg-red-600/90 hover:bg-red-500 text-white shadow-lg"
+                  title="Remove Team Member"
+                >
+                  <Trash2 className="w-4 h-4" />
+                </button>
+              )}
+
               <img 
                 src={member.img} 
                 alt={member.name} 
                 className="absolute inset-0 w-full h-full object-cover transition-transform duration-700 group-hover:scale-105" 
                 referrerPolicy="no-referrer"
               />
-              <div className="absolute inset-0 bg-gradient-to-t from-black from-5% via-black/80 via-22% to-transparent to-42% flex flex-col justify-end p-6 md:p-8 opacity-80 group-hover:opacity-100 transition-all duration-300">
+
+              <EditableMediaOverlay
+                src={member.img}
+                label={`Member ${i + 1} Photo`}
+                onSave={(nextUrl) => updateMember(i, 'img', nextUrl)}
+              />
+
+              <div className="absolute inset-0 bg-gradient-to-t from-black from-5% via-black/80 via-22% to-transparent to-42% flex flex-col justify-end p-6 md:p-8 opacity-90 group-hover:opacity-100 transition-all duration-300">
                 <div className="mb-3">
-                  <span className="block text-[10px] font-bold text-white/60 uppercase tracking-widest mb-1">
-                    {member.role}
-                  </span>
-                  <h3 className="text-xl md:text-2xl font-black text-white leading-tight uppercase tracking-tight">
-                    {member.name}
-                  </h3>
+                  <EditableText
+                    as="span"
+                    label={`Member ${i + 1} Role`}
+                    value={member.role}
+                    onSave={(val) => updateMember(i, 'role', val)}
+                    className="block text-[10px] font-bold text-white/60 uppercase tracking-widest mb-1"
+                  />
+                  <EditableText
+                    as="h3"
+                    label={`Member ${i + 1} Name`}
+                    value={member.name}
+                    onSave={(val) => updateMember(i, 'name', val)}
+                    className="text-xl md:text-2xl font-black text-white leading-tight uppercase tracking-tight block"
+                  />
                 </div>
-                <p className="text-xs text-white/50 font-medium leading-relaxed line-clamp-3">
-                  {member.bio}
-                </p>
+                <EditableText
+                  as="p"
+                  label={`Member ${i + 1} Bio`}
+                  value={member.bio}
+                  multiline
+                  onSave={(val) => updateMember(i, 'bio', val)}
+                  className="text-xs text-white/50 font-medium leading-relaxed line-clamp-3 block"
+                />
               </div>
             </motion.div>
           ))}
         </div>
+
+        {canEdit && (
+          <div className="mt-10">
+            <button
+              type="button"
+              onClick={() =>
+                updateDraftContent((prev) => ({
+                  ...prev,
+                  team: {
+                    ...prev.team,
+                    members: [
+                      ...prev.team.members,
+                      {
+                        name: 'New Coach',
+                        role: 'Technical Trainer',
+                        bio: 'Collegiate and academy coaching experience focused on player development.',
+                        img: 'https://lh3.googleusercontent.com/d/1jdej0iD9FEi54lTyWgxPqBndBoXH7nMa',
+                      },
+                    ],
+                  },
+                }))
+              }
+              className="inline-flex items-center gap-2 px-5 py-3 rounded-full bg-ice-blue/15 hover:bg-ice-blue text-ice-blue hover:text-black border border-ice-blue/40 text-xs font-black uppercase tracking-widest transition-all"
+            >
+              <Plus className="w-4 h-4" /> Add Team Member
+            </button>
+          </div>
+        )}
       </div>
     </motion.div>
   );
@@ -72,21 +156,5 @@ export const TeamPage = ({
 
 Builder.registerComponent(TeamPage, {
   name: 'TeamPage',
-  inputs: [
-    { name: 'backgroundColor', type: 'string', defaultValue: 'bg-black' },
-    { name: 'title', type: 'string', defaultValue: "The <span class=\"text-ice-blue\">Team.</span>" },
-    {
-      name: 'team',
-      type: 'list',
-      subFields: [
-        { name: 'name', type: 'string' },
-        { name: 'role', type: 'string' },
-        { name: 'bio', type: 'string' },
-        { name: 'img', type: 'file' },
-      ],
-      defaultValue: [
-        { name: "Faqir Raza", role: "CEO/Trainer", bio: "Former NCAA D1 player with international experience.", img: "https://lh3.googleusercontent.com/d/1xmV6bXMQPDeDCGxdxBDsZh-Au6IHe__N" },
-      ],
-    },
-  ],
+  inputs: [],
 });

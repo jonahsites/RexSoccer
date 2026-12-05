@@ -20,11 +20,13 @@ service cloud.firestore {
       return isSignedIn() && request.auth.uid == userId;
     }
 
-    // Robust Admin Check: Uses email from runtime token as fallback and checks verified status
-    // Also allows checking a specific 'admins' collection for scalability
+    // Robust Admin Check: Uses email from runtime token and checks verified status
+    // Also allows checking the user's role in the users collection
     function isAdmin() {
       return isSignedIn() && (
-        (request.auth.token.email == "jadovdav@gmail.com" && request.auth.token.email_verified == true)
+        (request.auth.token.email_verified == true &&
+         request.auth.token.email is string &&
+         request.auth.token.email.lower() in ["jadovdav@gmail.com", "info.rexsoccer@gmail.com"])
         || (exists(/databases/$(database)/documents/users/$(request.auth.uid)) && 
             get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin')
       );
@@ -80,6 +82,18 @@ service cloud.firestore {
              data.createdAt == request.time;
     }
 
+    function isValidSiteSettings(data) {
+      return data.keys().hasAll(['content', 'hiddenPages', 'customPages', 'updatedAt', 'updatedBy']) &&
+             data.keys().hasOnly(['content', 'hiddenPages', 'customPages', 'updatedAt', 'updatedBy']) &&
+             data.content is map &&
+             data.hiddenPages is list && data.hiddenPages.size() <= 20 &&
+             (data.hiddenPages.size() == 0 || (data.hiddenPages[0] is string && data.hiddenPages[0].size() <= 64)) &&
+             data.customPages is list && data.customPages.size() <= 20 &&
+             (data.customPages.size() == 0 || data.customPages[0] is map) &&
+             data.updatedAt == request.time &&
+             data.updatedBy is string && data.updatedBy == request.auth.uid;
+    }
+
     // ===============================================================
     // Collection Rules
     // ===============================================================
@@ -133,6 +147,16 @@ service cloud.firestore {
       // Messages are immutable once sent
       allow update: if false;
       allow delete: if isAdmin();
+    }
+
+    // Site Settings: Public get for live published website, Admin-only mutations
+    match /site_settings/{settingId} {
+      allow get: if isValidId(settingId) && settingId == 'live';
+      allow list: if isAdmin();
+
+      allow create: if isAdmin() && isValidId(settingId) && settingId == 'live' && isValidSiteSettings(incoming());
+      allow update: if isAdmin() && isValidId(settingId) && settingId == 'live' && isValidSiteSettings(incoming());
+      allow delete: if isAdmin() && isValidId(settingId);
     }
   }
 }

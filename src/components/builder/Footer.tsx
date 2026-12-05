@@ -1,49 +1,47 @@
-import React from 'react';
+import React, { useMemo } from 'react';
 import { Builder } from '@builder.io/react';
 import { Instagram, Facebook } from 'lucide-react';
+import { useSiteContent } from '../../contexts/SiteContentContext';
+import { BUILT_IN_PAGES } from '../../data/defaultSiteContent';
+import { EditableMediaOverlay, EditableText } from '../console/Editable';
 
-export const Footer = ({
-  logo = "https://image2url.com/r2/default/images/1774894049292-b9fe06c3-7e1a-4415-a0c6-1f107619d1bb.png",
-  brandName = "REX SOCCER TRAINING",
-  phoneNumber = "+1 (772) 243-1339",
-  email = "info.rexsoccer@gmail.com",
-  address = "1585 SW Cashmere Blvd, Port St. Lucie, FL 34986",
-  navTitle = "Navigation",
-  navItems = [
-    { label: "Home", href: "#", isPage: false },
-    { label: "About", href: "#about", isPage: true, page: "about" },
-    { label: "In-Person Training", href: "#pricing", isPage: false },
-    { label: "Pricing", href: "#pricing", isPage: false },
-    { label: "Locations", href: "#locations", isPage: false },
-    { label: "Vision", href: "#vision", isPage: true, page: "vision" },
-    { label: "Team", href: "#team", isPage: true, page: "team" },
-    { label: "Camps", href: "#camps", isPage: true, page: "camps" },
-    { label: "Merch", href: "#merch", isPage: true, page: "merch" }
-  ],
-  socials = [
-    { icon: "instagram", href: "https://www.instagram.com/rex.soccer" },
-    { icon: "facebook", href: "https://www.facebook.com/profile.php?id=61578792965551" }
-  ],
-  copyright = "© 2026 REX Soccer Training. All rights reserved.",
-  links = [
-    { label: "Privacy Policy", href: "#" },
-    { label: "Terms of Service", href: "#" }
-  ],
-  backgroundColor = "bg-black",
-}: {
-  logo?: string;
-  brandName?: string;
-  phoneNumber?: string;
-  email?: string;
-  address?: string;
-  navTitle?: string;
-  navItems?: { label: string, href: string, isPage?: boolean, page?: string }[];
-  socials?: { icon: string, href: string }[];
-  copyright?: string;
-  links?: { label: string, href: string }[];
-  backgroundColor?: string;
-  backgroundImage?: string;
-}) => {
+export const Footer = ({ backgroundColor = "bg-black" }: { backgroundColor?: string; backgroundImage?: string }) => {
+  const { siteConfig, updateDraftContent, canEdit } = useSiteContent();
+  const footer = siteConfig.content.footer;
+  const hiddenPages = siteConfig.hiddenPages;
+  const customPages = siteConfig.customPages;
+  const pageLabels = siteConfig.content.navbar.pageLabels;
+
+  const navItems = useMemo(() => {
+    const items: { label: string; href: string; isPage?: boolean; page?: string }[] = [
+      { label: pageLabels?.home || "Home", href: "#", isPage: false },
+    ];
+    if (!hiddenPages.includes('about')) {
+      items.push({ label: pageLabels?.about || "About", href: "#about", isPage: true, page: "about" });
+    }
+    items.push(
+      { label: "In-Person Training", href: "#pricing", isPage: false },
+      { label: "Pricing", href: "#pricing", isPage: false },
+      { label: "Locations", href: "#locations", isPage: false }
+    );
+    (['vision', 'team', 'camps', 'merch'] as const).forEach((pid) => {
+      if (!hiddenPages.includes(pid)) {
+        items.push({
+          label: pageLabels?.[pid] || BUILT_IN_PAGES.find((p) => p.id === pid)?.defaultLabel || pid,
+          href: `#${pid}`,
+          isPage: true,
+          page: pid,
+        });
+      }
+    });
+    customPages
+      .filter((cp) => cp.showInNav)
+      .forEach((cp) => {
+        items.push({ label: cp.navLabel, href: `#${cp.id}`, isPage: true, page: cp.id });
+      });
+    return items;
+  }, [hiddenPages, customPages, pageLabels]);
+
   const getIcon = (iconName: string) => {
     switch (iconName.toLowerCase()) {
       case 'facebook':
@@ -54,7 +52,7 @@ export const Footer = ({
     }
   };
 
-  const handleNavClick = (item: { label: string, href: string, isPage?: boolean, page?: string }) => {
+  const handleNavClick = (item: { label: string; href: string; isPage?: boolean; page?: string }) => {
     if (item.isPage && item.page) {
       window.dispatchEvent(new CustomEvent('changePage', { detail: item.page }));
       window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -75,60 +73,101 @@ export const Footer = ({
   return (
     <footer id="contact" className={`relative pt-12 md:pt-16 pb-8 px-4 sm:px-6 md:px-10 ${backgroundColor} overflow-hidden`}>
       <div className="w-full max-w-[92rem] mx-auto relative z-10">
-        {/* Main Content Grid lowered closer to the line */}
         <div className="flex flex-col md:flex-row justify-between items-start gap-12 md:gap-8 mb-6 md:mb-8">
           
-          {/* Left Column: Brand & Details */}
+          {/* Left Column */}
           <div className="flex flex-col items-start max-w-lg scale-[0.98] origin-top-left">
-            {/* White Monogram Logo */}
             <div 
-              className="mb-7 md:mb-8 cursor-pointer" 
+              className="relative mb-7 md:mb-8 cursor-pointer" 
               onClick={() => handleNavClick({ label: 'Home', href: '#' })}
             >
               <img 
-                src={logo} 
+                src={footer.logo} 
                 alt="REX Logo" 
                 className="h-14 md:h-18 brightness-0 invert object-contain"
                 referrerPolicy="no-referrer"
               />
+              <EditableMediaOverlay
+                src={footer.logo}
+                label="Footer Logo"
+                positionClass="-top-2 -right-24 scale-90"
+                onSave={(nextUrl) =>
+                  updateDraftContent((prev) => ({
+                    ...prev,
+                    footer: { ...prev.footer, logo: nextUrl },
+                  }))
+                }
+              />
             </div>
 
-            {/* Brand Title: Tall Condensed Bebas Neue with smaller size and squished kerning */}
             <h2 
               className="text-2xl md:text-3xl font-normal uppercase tracking-[-0.04em] leading-none mb-6 text-[#b4b9c2]"
               style={{ fontFamily: "'Bebas Neue', sans-serif" }}
             >
-              {brandName}
+              <EditableText
+                label="Footer Brand Name"
+                value={footer.brandName}
+                onSave={(val) =>
+                  updateDraftContent((prev) => ({
+                    ...prev,
+                    footer: { ...prev.footer, brandName: val },
+                  }))
+                }
+              />
             </h2>
 
-            {/* Contact Details with exact underline styling & slate-gray hue matching attached screenshot */}
             <div className="flex flex-col items-start space-y-3.5">
-              {/* Phone Number */}
               <a 
-                href={`tel:${phoneNumber.replace(/[^0-9+]/g, '')}`} 
+                href={`tel:${footer.phoneNumber.replace(/[^0-9+]/g, '')}`}
+                onClick={(e) => { if (canEdit) e.preventDefault(); }}
                 className="text-[#5e6674] hover:text-[#9ea5b3] text-[15px] md:text-base font-sans underline underline-offset-[5px] decoration-[#454c5a] hover:decoration-[#858c9a] transition-all"
               >
-                {phoneNumber}
+                <EditableText
+                  label="Footer Phone Number"
+                  value={footer.phoneNumber}
+                  onSave={(val) =>
+                    updateDraftContent((prev) => ({
+                      ...prev,
+                      footer: { ...prev.footer, phoneNumber: val },
+                    }))
+                  }
+                />
               </a>
 
-              {/* Email */}
               <a 
-                href={`mailto:${email}`} 
+                href={`mailto:${footer.email}`}
+                onClick={(e) => { if (canEdit) e.preventDefault(); }}
                 className="text-[#5e6674] hover:text-[#9ea5b3] text-[15px] md:text-base font-sans underline underline-offset-[5px] decoration-[#454c5a] hover:decoration-[#858c9a] transition-all"
               >
-                {email}
+                <EditableText
+                  label="Footer Email"
+                  value={footer.email}
+                  onSave={(val) =>
+                    updateDraftContent((prev) => ({
+                      ...prev,
+                      footer: { ...prev.footer, email: val },
+                    }))
+                  }
+                />
               </a>
             </div>
           </div>
 
-          {/* Right Column: Navigation (Right Aligned matching attached reference) */}
+          {/* Right Column */}
           <div className="w-full md:w-auto flex flex-col md:items-end text-left md:text-right">
-            {/* Section Header: Title Case "Navigation" in soft muted off-white/gray */}
             <h4 className="text-[15px] md:text-base font-normal text-[#8c93a0] mb-4 md:mb-5">
-              {navTitle}
+              <EditableText
+                label="Footer Nav Header"
+                value={footer.navTitle}
+                onSave={(val) =>
+                  updateDraftContent((prev) => ({
+                    ...prev,
+                    footer: { ...prev.footer, navTitle: val },
+                  }))
+                }
+              />
             </h4>
 
-            {/* Nav Links: Title Case, right-aligned, muted grey, underlined */}
             <ul className="space-y-3 flex flex-col md:items-end">
               {navItems.map((item, i) => (
                 <li key={i}>
@@ -144,18 +183,37 @@ export const Footer = ({
           </div>
         </div>
 
-        {/* Full-width Crisp White/Silver Divider Line */}
         <div className="w-full border-t border-white/60 mb-6 md:mb-7" />
 
-        {/* Bottom Bar: Copyright on Left, Social Logos on Right */}
         <div className="flex flex-col sm:flex-row justify-between items-center gap-4">
-          <p className="text-[#555c69] text-xs">
-            {copyright}
-          </p>
+          <div className="flex items-center gap-4">
+            <EditableText
+              as="p"
+              label="Footer Copyright"
+              value={footer.copyright}
+              onSave={(val) =>
+                updateDraftContent((prev) => ({
+                  ...prev,
+                  footer: { ...prev.footer, copyright: val },
+                }))
+              }
+              className="text-[#555c69] text-xs"
+            />
+            <a
+              href="/console"
+              onClick={(e) => {
+                e.preventDefault();
+                window.dispatchEvent(new CustomEvent('navigatePath', { detail: '/console' }));
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+              }}
+              className="text-[#555c69] hover:text-ice-blue text-[11px] uppercase tracking-widest transition-colors"
+            >
+              Console
+            </a>
+          </div>
 
-          {/* Social Icons on Right */}
           <div className="flex items-center gap-5">
-            {socials.map((social, i) => (
+            {footer.socials.map((social, i) => (
               <a
                 key={i}
                 href={social.href}
@@ -176,60 +234,5 @@ export const Footer = ({
 
 Builder.registerComponent(Footer, {
   name: 'Footer',
-  inputs: [
-    { name: 'backgroundColor', type: 'string', defaultValue: 'bg-black' },
-    { name: 'backgroundImage', type: 'file', defaultValue: "https://lh3.googleusercontent.com/d/1ZXBGv_nDOk4sAUp7rPwcXHaNo_niAJwS" },
-    { name: 'logo', type: 'file', defaultValue: "https://image2url.com/r2/default/images/1774894049292-b9fe06c3-7e1a-4415-a0c6-1f107619d1bb.png" },
-    { name: 'brandName', type: 'string', defaultValue: "REX SOCCER TRAINING" },
-    { name: 'phoneNumber', type: 'string', defaultValue: "+1 (772) 243-1339" },
-    { name: 'email', type: 'string', defaultValue: "info.rexsoccer@gmail.com" },
-    { name: 'address', type: 'string', defaultValue: "1585 SW Cashmere Blvd, Port St. Lucie, FL 34986" },
-    { name: 'navTitle', type: 'string', defaultValue: "Navigation" },
-    {
-      name: 'navItems',
-      type: 'list',
-      subFields: [
-        { name: 'label', type: 'string' },
-        { name: 'href', type: 'string' },
-        { name: 'isPage', type: 'boolean' },
-        { name: 'page', type: 'string' },
-      ],
-      defaultValue: [
-        { label: "Home", href: "#", isPage: false },
-        { label: "About", href: "#about", isPage: true, page: "about" },
-        { label: "In-Person Training", href: "#pricing", isPage: false },
-        { label: "Pricing", href: "#pricing", isPage: false },
-        { label: "Locations", href: "#locations", isPage: false },
-        { label: "Vision", href: "#vision", isPage: true, page: "vision" },
-        { label: "Team", href: "#team", isPage: true, page: "team" },
-        { label: "Camps", href: "#camps", isPage: true, page: "camps" },
-        { label: "Merch", href: "#merch", isPage: true, page: "merch" }
-      ],
-    },
-    {
-      name: 'socials',
-      type: 'list',
-      subFields: [
-        { name: 'icon', type: 'string', enum: ['instagram', 'facebook'] },
-        { name: 'href', type: 'string' },
-      ],
-      defaultValue: [
-        { icon: "instagram", href: "https://www.instagram.com/rex.soccer" },
-        { icon: "facebook", href: "https://www.facebook.com/profile.php?id=61578792965551" }
-      ],
-    },
-    { name: 'copyright', type: 'string', defaultValue: "© 2026 REX Soccer Training. All rights reserved." },
-    {
-      name: 'links',
-      type: 'list',
-      subFields: [
-        { name: 'label', type: 'string' },
-        { name: 'href', type: 'string' },
-      ],
-      defaultValue: [
-        { label: "Privacy Policy", href: "#" },
-        { label: "Terms of Service", href: "#" }
-      ],
-    },
-  ],
+  inputs: [],
 });

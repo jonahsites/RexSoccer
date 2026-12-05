@@ -23,6 +23,8 @@ const FirebaseContext = createContext<FirebaseContextType>({
 
 export const useFirebase = () => useContext(FirebaseContext);
 
+export const ADMIN_EMAILS = new Set(["jadovdav@gmail.com", "info.rexsoccer@gmail.com"]);
+
 export const FirebaseProvider = ({ children }: { children: React.ReactNode }) => {
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
@@ -35,7 +37,10 @@ export const FirebaseProvider = ({ children }: { children: React.ReactNode }) =>
         const userRef = doc(db, 'users', currentUser.uid);
         try {
           const userDoc = await getDoc(userRef);
-          const isBootstrappedAdmin = currentUser.email === "jadovdav@gmail.com";
+          const normalizedEmail = currentUser.email?.toLowerCase() ?? "";
+          const isBootstrappedAdmin = Boolean(
+            currentUser.emailVerified && ADMIN_EMAILS.has(normalizedEmail)
+          );
           
           if (!userDoc.exists()) {
             await setDoc(userRef, {
@@ -49,17 +54,16 @@ export const FirebaseProvider = ({ children }: { children: React.ReactNode }) =>
             setIsAdmin(isBootstrappedAdmin);
           } else {
             const userData = userDoc.data();
-            // If they are the bootstrapped admin, ensure they have the admin role in the state
-            // even if it's not in the doc (rules will allow them to act as admin anyway)
             setIsAdmin(userData.role === 'admin' || isBootstrappedAdmin);
             await setDoc(userRef, { 
               lastLogin: serverTimestamp(),
-              // Ensure bootstrapped admin actually stays admin in the doc too
               ...(isBootstrappedAdmin && userData.role !== 'admin' ? { role: 'admin' } : {})
             }, { merge: true });
           }
         } catch (error) {
           console.error("Error syncing user profile:", error);
+          const normalizedEmail = currentUser.email?.toLowerCase() ?? "";
+          setIsAdmin(Boolean(currentUser.emailVerified && ADMIN_EMAILS.has(normalizedEmail)));
         }
       } else {
         setIsAdmin(false);

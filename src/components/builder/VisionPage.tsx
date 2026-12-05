@@ -1,32 +1,22 @@
-import React, { useRef } from 'react';
+import React from 'react';
 import { motion } from 'motion/react';
-import { ArrowRight } from 'lucide-react';
+import { ArrowRight, Plus, Trash2 } from 'lucide-react';
 import { Builder } from '@builder.io/react';
 import { SectionReveal } from './common';
+import { useSiteContent } from '../../contexts/SiteContentContext';
+import { EditableMediaOverlay, EditableText } from '../console/Editable';
 
 export const VisionPage = ({
   onBack = () => window.dispatchEvent(new CustomEvent('changePage', { detail: 'home' })),
-  title = "Vision.",
-  sections = [
-    { title: "<span class=\"text-oxford-blue\">The Future</span> of REX.", content: "Our vision is to become the premier destination for youth soccer development in the United States. We aren't just training players; we are building a community of elite athletes." },
-    { title: "Expansion & Facilities.", content: "In the coming years, REX Soccer aims to open a state-of-the-art training facility, equipped with the latest technology in performance analysis and recovery. We plan to expand our reach across Florida and eventually nationwide." },
-    { title: "Pro Pathway.", content: "We are committed to creating direct pathways for our players to reach professional levels, attracting scouts and professional partners who recognize the REX standard of excellence." }
-  ],
-  visionImages = [
-    { image: "https://lh3.googleusercontent.com/d/1EQ6CGGbwHIrWmlvYwguKUXdYfO2nClAB", chapter: "01", title: "Performance Weight Room" },
-    { image: "/vision_turf_facility.webp", chapter: "02", title: "Indoor Training Arena" },
-    { image: "https://lh3.googleusercontent.com/d/1G2TTak-8TY6jubXvti65dJei4-fXHFJ-", chapter: "03", title: "Technical Training Field" },
-    { image: "/vision_indoor_field_2.webp", chapter: "04", title: "Elite Arena" },
-  ],
   backgroundColor = "bg-black",
 }: {
-  onBack: () => void;
-  title?: string;
-  sections?: { title: string, content: string }[];
-  visionImages?: { image: string, chapter: string, title: string }[];
+  onBack?: () => void;
   backgroundColor?: string;
   key?: React.Key;
 }) => {
+  const { siteConfig, updateDraftContent, canEdit } = useSiteContent();
+  const vision = siteConfig.content.vision;
+
   return (
     <div 
       className={`min-h-screen ${backgroundColor} pb-20 overflow-hidden font-sans`}
@@ -38,11 +28,20 @@ export const VisionPage = ({
         <SectionReveal>
           <div className="relative">
             <h2 className="text-[10rem] md:text-[18rem] font-black leading-none tracking-tighter text-white uppercase opacity-10 absolute -top-40 left-0 w-full text-center pointer-events-none select-none overflow-hidden whitespace-nowrap">
-              {title}
+              {vision.title}
             </h2>
-            <h2 className="text-6xl md:text-[8rem] font-black mb-20 tracking-tighter text-ice-blue uppercase text-center relative z-20 leading-none">
-              {title}
-            </h2>
+            <EditableText
+              as="h2"
+              label="Vision Page Title"
+              value={vision.title}
+              onSave={(val) =>
+                updateDraftContent((prev) => ({
+                  ...prev,
+                  vision: { ...prev.vision, title: val },
+                }))
+              }
+              className="text-6xl md:text-[8rem] font-black mb-20 tracking-tighter text-ice-blue uppercase text-center relative z-20 leading-none block"
+            />
           </div>
         </SectionReveal>
       </div>
@@ -50,20 +49,81 @@ export const VisionPage = ({
       {/* Vision Image Grid (2x2) */}
       <div className="w-full mb-16 px-4 sm:px-6 max-w-sm sm:max-w-2xl md:max-w-4xl lg:max-w-5xl mx-auto">
         <div className="grid grid-cols-2 gap-2 sm:gap-1.5 rounded-2xl overflow-hidden border border-white/10 shadow-[0_20px_50px_rgba(0,0,0,0.8)] bg-zinc-950 p-1 sm:p-1.5">
-          {visionImages.map((item, i) => (
+          {vision.visionImages.map((item, i) => (
             <SectionReveal key={i} className="h-full">
               <div className="group relative overflow-hidden bg-zinc-900 aspect-[16/10] rounded-lg sm:rounded-xl">
+                {canEdit && vision.visionImages.length > 1 && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      updateDraftContent((prev) => ({
+                        ...prev,
+                        vision: {
+                          ...prev.vision,
+                          visionImages: prev.vision.visionImages.filter((_, idx) => idx !== i),
+                        },
+                      }))
+                    }
+                    className="absolute top-3 left-3 z-40 p-1.5 rounded-full bg-red-600/90 hover:bg-red-500 text-white shadow-lg"
+                    title="Remove Photo"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                  </button>
+                )}
+
                 <img 
                   src={item.image} 
                   alt={item.title || `Vision ${i}`} 
                   className="w-full h-full object-cover block transition-transform duration-[3000ms] group-hover:scale-105"
                   referrerPolicy="no-referrer"
                 />
+                <EditableMediaOverlay
+                  src={item.image}
+                  label={`Vision Photo ${i + 1}`}
+                  onSave={(nextUrl) =>
+                    updateDraftContent((prev) => ({
+                      ...prev,
+                      vision: {
+                        ...prev.vision,
+                        visionImages: prev.vision.visionImages.map((vi, idx) =>
+                          idx === i ? { ...vi, image: nextUrl } : vi
+                        ),
+                      },
+                    }))
+                  }
+                />
                 <div className="absolute inset-0 bg-black/15 group-hover:bg-transparent transition-colors duration-700 pointer-events-none" />
               </div>
             </SectionReveal>
           ))}
         </div>
+
+        {canEdit && (
+          <div className="mt-4 text-center">
+            <button
+              type="button"
+              onClick={() =>
+                updateDraftContent((prev) => ({
+                  ...prev,
+                  vision: {
+                    ...prev.vision,
+                    visionImages: [
+                      ...prev.vision.visionImages,
+                      {
+                        image: '/vision_turf_facility.webp',
+                        chapter: String(prev.vision.visionImages.length + 1).padStart(2, '0'),
+                        title: 'Facility Photo',
+                      },
+                    ],
+                  },
+                }))
+              }
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-ice-blue/15 hover:bg-ice-blue text-ice-blue hover:text-black border border-ice-blue/40 text-[10px] font-black uppercase tracking-widest transition-all"
+            >
+              <Plus className="w-3.5 h-3.5" /> Add Vision Photo
+            </button>
+          </div>
+        )}
       </div>
 
       {/* Modern Text Carousel */}
@@ -75,9 +135,18 @@ export const VisionPage = ({
         >
           {[...Array(8)].map((_, i) => (
             <div key={i} className="flex items-center">
-              <span className="text-3xl md:text-5xl font-black text-black uppercase tracking-tighter mx-8">
-                THE FUTURE OF REX
-              </span>
+              <EditableText
+                as="span"
+                label="Vision Marquee Text"
+                value={vision.marqueeText}
+                onSave={(val) =>
+                  updateDraftContent((prev) => ({
+                    ...prev,
+                    vision: { ...prev.vision, marqueeText: val },
+                  }))
+                }
+                className="text-3xl md:text-5xl font-black text-black uppercase tracking-tighter mx-8"
+              />
             </div>
           ))}
         </motion.div>
@@ -85,15 +154,61 @@ export const VisionPage = ({
 
       <div className="max-w-7xl mx-auto px-6">
         <div className="grid md:grid-cols-3 gap-16">
-          {sections.map((section, i) => (
+          {vision.sections.map((section, i) => (
             <SectionReveal key={i}>
-              <h3 
-                className="text-2xl font-black text-white mb-6 uppercase tracking-tighter border-b border-white/10 pb-4"
-                dangerouslySetInnerHTML={{ __html: section.title.replace('text-oxford-blue', 'text-ice-blue') }}
+              {canEdit && vision.sections.length > 1 && (
+                <button
+                  type="button"
+                  onClick={() =>
+                    updateDraftContent((prev) => ({
+                      ...prev,
+                      vision: {
+                        ...prev.vision,
+                        sections: prev.vision.sections.filter((_, idx) => idx !== i),
+                      },
+                    }))
+                  }
+                  className="mb-2 text-[10px] font-bold uppercase tracking-wider text-red-400 hover:text-red-300 inline-flex items-center gap-1"
+                >
+                  <Trash2 className="w-3 h-3" /> Remove Pillar
+                </button>
+              )}
+              <EditableText
+                as="h3"
+                label={`Vision Pillar ${i + 1} Title`}
+                value={section.title}
+                richAccent
+                onSave={(val) =>
+                  updateDraftContent((prev) => ({
+                    ...prev,
+                    vision: {
+                      ...prev.vision,
+                      sections: prev.vision.sections.map((s, idx) =>
+                        idx === i ? { ...s, title: val } : s
+                      ),
+                    },
+                  }))
+                }
+                className="text-2xl font-black text-white mb-6 uppercase tracking-tighter border-b border-white/10 pb-4 block"
               />
-              <p className="text-white/50 text-xl font-medium leading-relaxed">
-                {section.content}
-              </p>
+              <EditableText
+                as="p"
+                label={`Vision Pillar ${i + 1} Content`}
+                value={section.content}
+                multiline
+                onSave={(val) =>
+                  updateDraftContent((prev) => ({
+                    ...prev,
+                    vision: {
+                      ...prev.vision,
+                      sections: prev.vision.sections.map((s, idx) =>
+                        idx === i ? { ...s, content: val } : s
+                      ),
+                    },
+                  }))
+                }
+                className="text-white/50 text-xl font-medium leading-relaxed block"
+              />
             </SectionReveal>
           ))}
         </div>
@@ -104,36 +219,5 @@ export const VisionPage = ({
 
 Builder.registerComponent(VisionPage, {
   name: 'VisionPage',
-  inputs: [
-    { name: 'backgroundColor', type: 'string', defaultValue: 'bg-black' },
-    { name: 'title', type: 'string', defaultValue: "The Vision." },
-    {
-      name: 'sections',
-      type: 'list',
-      subFields: [
-        { name: 'title', type: 'string' },
-        { name: 'content', type: 'string' },
-      ],
-      defaultValue: [
-        { title: "The Next Era.", content: "Rex Soccer was created to bridge the gap between youth development and professional realization. Our vision is to empower the next generation of American talent with the mindset, discipline, and technical foundation required at the highest levels." },
-        { title: "Expansion & Facilities.", content: "In the coming years, REX Soccer aims to open a state-of-the-art training facility, equipped with the latest technology in performance analysis and recovery. We plan to expand our reach across Florida and eventually nationwide." },
-        { title: "Pro Pathway.", content: "We are committed to creating direct pathways for our players to reach professional levels, attracting scouts and professional partners who recognize the REX standard of excellence." }
-      ],
-    },
-    {
-      name: 'visionImages',
-      type: 'list',
-      subFields: [
-        { name: 'image', type: 'file' },
-        { name: 'chapter', type: 'string' },
-        { name: 'title', type: 'string' }
-      ],
-      defaultValue: [
-        { image: "https://lh3.googleusercontent.com/d/1EQ6CGGbwHIrWmlvYwguKUXdYfO2nClAB", chapter: "01", title: "Performance Weight Room" },
-        { image: "/vision_turf_facility.webp", chapter: "02", title: "Indoor Training Arena" },
-        { image: "https://lh3.googleusercontent.com/d/1G2TTak-8TY6jubXvti65dJei4-fXHFJ-", chapter: "03", title: "Technical Training Field" },
-        { image: "/vision_indoor_field_2.webp", chapter: "04", title: "Elite Arena" },
-      ]
-    },
-  ],
+  inputs: [],
 });

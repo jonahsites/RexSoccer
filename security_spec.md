@@ -18,6 +18,12 @@
    - Entire document is immutable after creation.
    - Only admins can read or delete these messages.
 
+4. **Site Settings (`/site_settings/{settingId}`)**:
+   - Publicly readable for `get` on the `live` document so visitors see the published website.
+   - Only verified admins can create, update, delete, or list site settings documents.
+   - `updatedBy` must match `request.auth.uid` and `updatedAt` must equal `request.time`.
+   - `hiddenPages` and `customPages` arrays are strictly bounded (`<= 20` items).
+
 ## The \"Dirty Dozen\" Payloads (Attack Vectors)
 
 1. **Privilege Escalation**: Create a user document with `role: 'admin'`.

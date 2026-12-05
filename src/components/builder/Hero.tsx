@@ -2,28 +2,13 @@ import React, { useRef, useState, useEffect } from 'react';
 import { motion, useScroll, useTransform } from 'motion/react';
 import { ArrowRight } from 'lucide-react';
 import { Builder } from '@builder.io/react';
+import { useSiteContent } from '../../contexts/SiteContentContext';
+import { EditableMediaOverlay, EditableText } from '../console/Editable';
 
-export const Hero = ({
-  backgroundImage = "https://lh3.googleusercontent.com/d/12zXZLM4fkxjrA7bKv083_aXjU5RgNyza",
-  badgeText = "RAZA ELITE XPERIENCE",
-  rLogo = "https://image2url.com/r2/default/images/1774365332136-abfdbeec-2f4c-4764-b03d-28d5f258f9d0.png",
-  soccerBall = "https://lh3.googleusercontent.com/d/1_0Zz9I3EBG0HB1jdFZ8nJuuFg-QFaiDM",
-  xLogo = "https://image2url.com/r2/default/images/1774365460719-25193da0-b4be-4342-bcd6-7d809edf0367.png",
-  mainTitle = " ",
-  subtext = " ",
-  cta1Text = "Book Training",
-  cta2Text = "Our Mission",
-}: {
-  backgroundImage?: string;
-  badgeText?: string;
-  rLogo?: string;
-  soccerBall?: string;
-  xLogo?: string;
-  mainTitle?: string;
-  subtext?: string;
-  cta1Text?: string;
-  cta2Text?: string;
-}) => {
+export const Hero = () => {
+  const { siteConfig, updateDraftContent, canEdit } = useSiteContent();
+  const hero = siteConfig.content.hero;
+
   const containerRef = useRef(null);
   const [isMobile, setIsMobile] = useState(false);
 
@@ -58,29 +43,48 @@ export const Hero = ({
           <div className="absolute inset-0 bg-black/70 z-10" />
           <div className="absolute top-0 left-0 w-full h-full bg-gradient-to-br from-white/10 to-transparent z-[5]" />
           <img 
-            src={backgroundImage} 
+            src={hero.backgroundImage} 
             alt="Soccer Field"
             className="w-full h-full object-cover opacity-30"
             referrerPolicy="no-referrer"
           />
         </motion.div>
 
+        <EditableMediaOverlay
+          src={hero.backgroundImage}
+          label="Hero Background"
+          positionClass="top-24 left-6"
+          onSave={(nextUrl) =>
+            updateDraftContent((prev) => ({
+              ...prev,
+              hero: { ...prev.hero, backgroundImage: nextUrl },
+            }))
+          }
+        />
+
         <div className="relative z-30 text-center px-6 w-full">
           <motion.div style={{ y, opacity }}>
-            <div className="absolute inset-0 z-[-1] opacity-30 pointer-events-none overflow-hidden">
+            <div className={`absolute inset-0 ${canEdit ? 'z-20 pointer-events-auto opacity-45' : 'z-[-1] opacity-30 pointer-events-none'} overflow-hidden`}>
               <div className="grid grid-cols-2 md:grid-cols-4 gap-2 md:gap-2.5 w-[108%] h-[110%] -translate-x-[4%] -translate-y-5 bg-black">
-                <div className="w-full h-full overflow-hidden">
-                  <img src="https://lh3.googleusercontent.com/d/1xlS3iy294TeCPthMCVFNupTDq3Hgq1-f" className="w-full h-full object-cover contrast-[1.1]" referrerPolicy="no-referrer" />
-                </div>
-                <div className="w-full h-full overflow-hidden">
-                  <img src="https://lh3.googleusercontent.com/d/14IUgfSeBycgOC2gys21SPMFOV6fUzaTC" className="w-full h-full object-cover contrast-[1.1]" referrerPolicy="no-referrer" />
-                </div>
-                <div className="w-full h-full overflow-hidden">
-                  <img src="https://lh3.googleusercontent.com/d/1dgo0R5kV4CiFJbPrbWYXXkiEYZB_tpur" className="w-full h-full object-cover contrast-[1.1]" referrerPolicy="no-referrer" />
-                </div>
-                <div className="w-full h-full overflow-hidden">
-                  <img src="https://lh3.googleusercontent.com/d/17-WgHpcVvqkbPtU_buTkk-NECbX4vrCy" className="w-full h-full object-cover contrast-[1.1]" referrerPolicy="no-referrer" />
-                </div>
+                {hero.bgGridImages.slice(0, 4).map((gridImg, idx) => (
+                  <div key={idx} className="relative w-full h-full overflow-hidden">
+                    <img src={gridImg} className="w-full h-full object-cover contrast-[1.1]" referrerPolicy="no-referrer" />
+                    <EditableMediaOverlay
+                      src={gridImg}
+                      label={`Hero Tile ${idx + 1}`}
+                      positionClass="bottom-4 left-4"
+                      onSave={(nextUrl) =>
+                        updateDraftContent((prev) => ({
+                          ...prev,
+                          hero: {
+                            ...prev.hero,
+                            bgGridImages: prev.hero.bgGridImages.map((item, i) => (i === idx ? nextUrl : item)),
+                          },
+                        }))
+                      }
+                    />
+                  </div>
+                ))}
                 <div className="w-full h-full bg-black" />
                 <div className="w-full h-full bg-black" />
                 <div className="w-full h-full bg-black" />
@@ -92,14 +96,23 @@ export const Hero = ({
               initial={{ opacity: 0, y: 20 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.8 }}
-              className="mb-12"
+              className="mb-12 relative z-30"
             >
               <span className="inline-block text-xs font-black uppercase tracking-[0.5em] text-white bg-white/5 px-6 py-3 rounded-full border border-white/10">
-                {badgeText}
+                <EditableText
+                  label="Hero Badge"
+                  value={hero.badgeText}
+                  onSave={(val) =>
+                    updateDraftContent((prev) => ({
+                      ...prev,
+                      hero: { ...prev.hero, badgeText: val },
+                    }))
+                  }
+                />
               </span>
             </motion.div>
             
-            <div className="relative flex items-center justify-center mb-12 h-48 md:h-80">
+            <div className="relative flex items-center justify-center mb-12 h-48 md:h-80 pointer-events-none">
               <motion.div 
                 style={{ x: rexX }}
                 initial={{ opacity: 0, y: 20 }}
@@ -108,7 +121,7 @@ export const Hero = ({
                 className="absolute z-11 select-none w-[140px] md:w-[300px] opacity-20 top-12 md:top-11.75 md:ml-69"
               >
                 <img 
-                  src={rLogo} 
+                  src={hero.rLogo} 
                   alt="R Logo" 
                   className="w-full h-auto brightness-0 invert"
                   referrerPolicy="no-referrer"
@@ -124,7 +137,7 @@ export const Hero = ({
               >
                 <div className="absolute inset-0 bg-ice-blue/10 blur-3xl rounded-full" />
                 <img 
-                  src={soccerBall} 
+                  src={hero.soccerBall} 
                   alt="Soccer Ball"
                   className="w-full h-full object-contain relative z-10 drop-shadow-[0_0_50px_rgba(255,255,255,0.05)]"
                   referrerPolicy="no-referrer"
@@ -139,7 +152,7 @@ export const Hero = ({
                 className="absolute z-10 select-none w-[140px] md:w-[300px] top-16 md:top-20 md:-ml-60"
               >
                 <img 
-                  src={xLogo} 
+                  src={hero.xLogo} 
                   alt="X Logo" 
                   className="w-full h-auto brightness-0 invert"
                   referrerPolicy="no-referrer"
@@ -151,41 +164,96 @@ export const Hero = ({
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               transition={{ delay: 0.4, duration: 1 }}
-              className="max-w-2xl mx-auto text-white text-base md:text-2xl font-black mb-2 uppercase tracking-[0.2em]"
+              className="max-w-2xl mx-auto text-white text-base md:text-2xl font-black mb-2 uppercase tracking-[0.2em] relative z-30"
             >
-              {mainTitle}
+              {hero.mainTitle?.trim() || canEdit ? (
+                <EditableText
+                  label="Hero Headline"
+                  value={hero.mainTitle}
+                  onSave={(val) =>
+                    updateDraftContent((prev) => ({
+                      ...prev,
+                      hero: { ...prev.hero, mainTitle: val || ' ' },
+                    }))
+                  }
+                >
+                  {hero.mainTitle?.trim() ? hero.mainTitle : canEdit ? '+ Add Hero Title' : ' '}
+                </EditableText>
+              ) : (
+                hero.mainTitle
+              )}
             </motion.p>
 
             <motion.p 
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               transition={{ delay: 0.5, duration: 1 }}
-              className="max-w-2xl mx-auto text-white/80 text-sm md:text-base font-black mb-12 leading-relaxed uppercase tracking-[0.4em]"
+              className="max-w-2xl mx-auto text-white/80 text-sm md:text-base font-black mb-12 leading-relaxed uppercase tracking-[0.4em] relative z-30"
             >
-              {subtext}
+              {hero.subtext?.trim() || canEdit ? (
+                <EditableText
+                  label="Hero Subtitle"
+                  value={hero.subtext}
+                  onSave={(val) =>
+                    updateDraftContent((prev) => ({
+                      ...prev,
+                      hero: { ...prev.hero, subtext: val || ' ' },
+                    }))
+                  }
+                >
+                  {hero.subtext?.trim() ? hero.subtext : canEdit ? '+ Add Hero Subtitle' : ' '}
+                </EditableText>
+              ) : (
+                hero.subtext
+              )}
             </motion.p>
 
             <motion.div 
               initial={{ opacity: 0, y: 20 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ delay: 0.7, duration: 0.8 }}
-              className="flex flex-col sm:flex-row items-center justify-center gap-6 mt-12 md:mt-24"
+              className="flex flex-col sm:flex-row items-center justify-center gap-6 mt-12 md:mt-24 relative z-30"
             >
               <motion.button 
                 whileHover={{ scale: 1.05 }}
                 whileTap={{ scale: 0.95 }}
-                onClick={() => document.getElementById('pricing')?.scrollIntoView({ behavior: 'smooth' })}
+                onClick={() => {
+                  if (canEdit) return;
+                  document.getElementById('pricing')?.scrollIntoView({ behavior: 'smooth' });
+                }}
                 className="bg-white text-black hover:bg-ice-blue hover:text-black px-12 py-5 rounded-xl font-black uppercase tracking-widest text-xs transition-all shadow-2xl shadow-white/5"
               >
-                {cta1Text}
+                <EditableText
+                  label="Primary CTA Button"
+                  value={hero.cta1Text}
+                  onSave={(val) =>
+                    updateDraftContent((prev) => ({
+                      ...prev,
+                      hero: { ...prev.hero, cta1Text: val },
+                    }))
+                  }
+                />
               </motion.button>
               <motion.button 
                 whileHover={{ scale: 1.05 }}
                 whileTap={{ scale: 0.95 }}
-                onClick={() => window.dispatchEvent(new CustomEvent('changePage', { detail: 'about' }))}
+                onClick={() => {
+                  if (canEdit) return;
+                  window.dispatchEvent(new CustomEvent('changePage', { detail: 'about' }));
+                }}
                 className="bg-white text-black hover:bg-ice-blue hover:text-black px-12 py-5 rounded-xl font-black uppercase tracking-widest text-xs flex items-center gap-3 transition-all shadow-2xl shadow-white/5"
               >
-                {cta2Text} <ArrowRight className="w-4 h-4" />
+                <EditableText
+                  label="Secondary CTA Button"
+                  value={hero.cta2Text}
+                  onSave={(val) =>
+                    updateDraftContent((prev) => ({
+                      ...prev,
+                      hero: { ...prev.hero, cta2Text: val },
+                    }))
+                  }
+                />
+                <ArrowRight className="w-4 h-4" />
               </motion.button>
             </motion.div>
           </motion.div>
@@ -198,7 +266,7 @@ export const Hero = ({
           className="hidden absolute bottom-12 left-1/2 -translate-x-1/2 flex flex-col items-center gap-3"
         >
           <div className="w-[1px] h-12 bg-gradient-to-b from-ice-blue to-transparent" />
-          <span className="text-[8px] font-black uppercase tracking-[0.4em] text-white/20">Scroll</span>
+          <span className="text-[10px] font-black uppercase tracking-[0.5em] text-ice-blue">Scroll</span>
         </motion.div>
       </div>
     </section>
@@ -207,15 +275,5 @@ export const Hero = ({
 
 Builder.registerComponent(Hero, {
   name: 'Hero',
-  inputs: [
-    { name: 'backgroundImage', type: 'file', defaultValue: "https://lh3.googleusercontent.com/d/12zXZLM4fkxjrA7bKv083_aXjU5RgNyza" },
-    { name: 'badgeText', type: 'string', defaultValue: "RAZA ELITE XPERIENCE" },
-    { name: 'rLogo', type: 'file', defaultValue: "https://image2url.com/r2/default/images/1774365332136-abfdbeec-2f4c-4764-b03d-28d5f258f9d0.png" },
-    { name: 'soccerBall', type: 'file', defaultValue: "https://lh3.googleusercontent.com/d/1_0Zz9I3EBG0HB1jdFZ8nJuuFg-QFaiDM" },
-    { name: 'xLogo', type: 'file', defaultValue: "https://image2url.com/r2/default/images/1774365460719-25193da0-b4be-4342-bcd6-7d809edf0367.png" },
-    { name: 'mainTitle', type: 'string', defaultValue: "REX SOCCER" },
-    { name: 'subtext', type: 'string', defaultValue: "FIXING THE U.S YOUTH SOCCER SYSTEM." },
-    { name: 'cta1Text', type: 'string', defaultValue: "Book Training" },
-    { name: 'cta2Text', type: 'string', defaultValue: "Our Mission" },
-  ],
+  inputs: [],
 });

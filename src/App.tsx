@@ -1,11 +1,11 @@
 import React, { useState, useEffect } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
-import { Builder } from '@builder.io/react';
 
-// Import Firebase context
+// Contexts
 import { FirebaseProvider } from './contexts/FirebaseContext';
+import { SiteContentProvider, useSiteContent } from './contexts/SiteContentContext';
 
-// Import Builder components
+// Builder & Site Components
 import { Navbar } from './components/builder/Navbar';
 import { Hero } from './components/builder/Hero';
 import { FrameworkSection } from './components/builder/FrameworkSection';
@@ -21,110 +21,194 @@ import { VisionPage } from './components/builder/VisionPage';
 import { MerchPage } from './components/builder/MerchPage';
 import { CampsPage } from './components/builder/CampsPage';
 
-// --- Error Boundary ---
-interface ErrorBoundaryProps {
-  children: React.ReactNode;
+// Console & Custom Templates
+import { CustomTemplatePage } from './components/console/CustomTemplatePage';
+import { ConsoleGateAndStudio } from './components/console/ConsoleStudioBar';
+import { BuiltInPageId } from './types/siteContent';
+
+function isConsolePathname(pathname: string): boolean {
+  return pathname === '/console' || pathname.startsWith('/console/');
 }
 
-interface ErrorBoundaryState {
-  hasError: boolean;
-}
-
-function App() {
-  const [currentPage, setCurrentPage] = useState('home');
+const SiteShell: React.FC<{
+  isConsoleMode: boolean;
+  onExitConsole: () => void;
+}> = ({ isConsoleMode, onExitConsole }) => {
+  const [currentPage, setCurrentPage] = useState<string>('home');
+  const { siteConfig } = useSiteContent();
 
   useEffect(() => {
-    const handlePageChange = (e: any) => {
-      setCurrentPage(e.detail);
+    const handlePageChange = (e: Event) => {
+      const customEvent = e as CustomEvent<string>;
+      setCurrentPage(customEvent.detail || 'home');
       window.scrollTo(0, 0);
     };
     window.addEventListener('changePage', handlePageChange);
-
     return () => {
       window.removeEventListener('changePage', handlePageChange);
     };
   }, []);
 
+  // Ensure removed/hidden built-in pages redirect cleanly to Home
+  const effectivePage = (() => {
+    if (
+      ['about', 'vision', 'team', 'camps', 'merch'].includes(currentPage) &&
+      siteConfig.hiddenPages.includes(currentPage as BuiltInPageId)
+    ) {
+      return 'home';
+    }
+    if (
+      !['home', 'about', 'vision', 'team', 'camps', 'merch'].includes(currentPage) &&
+      !siteConfig.customPages.some((cp) => cp.id === currentPage)
+    ) {
+      return 'home';
+    }
+    return currentPage;
+  })();
+
+  const activeCustomPage = siteConfig.customPages.find((cp) => cp.id === effectivePage);
+
+  return (
+    <div className="bg-black selection:bg-ice-blue selection:text-black text-white min-h-screen">
+      <Navbar />
+
+      <AnimatePresence mode="wait">
+        {effectivePage === 'home' && (
+          <motion.main
+            key="home"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+          >
+            <Hero />
+            <LogoCarousel />
+            <FrameworkSection backgroundColor="bg-black" />
+            <ProcessSection backgroundColor="bg-black" />
+            <PricingSection backgroundColor="bg-black" />
+            <LocationsSection backgroundColor="bg-black" />
+            <PolicySection backgroundColor="bg-black" />
+            <Footer backgroundColor="bg-black" />
+          </motion.main>
+        )}
+
+        {effectivePage === 'about' && (
+          <motion.div
+            key="about"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+          >
+            <AboutPage onBack={() => setCurrentPage('home')} backgroundColor="bg-black" />
+          </motion.div>
+        )}
+
+        {effectivePage === 'team' && (
+          <motion.div
+            key="team"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+          >
+            <TeamPage onBack={() => setCurrentPage('home')} backgroundColor="bg-black" />
+          </motion.div>
+        )}
+
+        {effectivePage === 'vision' && (
+          <motion.div
+            key="vision"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+          >
+            <VisionPage onBack={() => setCurrentPage('home')} backgroundColor="bg-black" />
+          </motion.div>
+        )}
+
+        {effectivePage === 'merch' && (
+          <motion.div
+            key="merch"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+          >
+            <MerchPage onBack={() => setCurrentPage('home')} backgroundColor="bg-black" />
+          </motion.div>
+        )}
+
+        {effectivePage === 'camps' && (
+          <motion.div
+            key="camps"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+          >
+            <CampsPage onBack={() => setCurrentPage('home')} backgroundColor="bg-black" />
+          </motion.div>
+        )}
+
+        {activeCustomPage && (
+          <motion.div
+            key={activeCustomPage.id}
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+          >
+            <CustomTemplatePage page={activeCustomPage} onBack={() => setCurrentPage('home')} />
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {isConsoleMode && (
+        <ConsoleGateAndStudio
+          currentPage={effectivePage}
+          onSelectPage={(pid) => {
+            setCurrentPage(pid);
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+          }}
+          onExitConsole={onExitConsole}
+        />
+      )}
+    </div>
+  );
+};
+
+function App() {
+  const [isConsoleMode, setIsConsoleMode] = useState<boolean>(() =>
+    isConsolePathname(window.location.pathname)
+  );
+
+  useEffect(() => {
+    const syncPath = () => {
+      setIsConsoleMode(isConsolePathname(window.location.pathname));
+    };
+
+    const handleNavigatePath = (e: Event) => {
+      const nextPath = (e as CustomEvent<string>).detail || '/';
+      if (window.location.pathname !== nextPath) {
+        window.history.pushState({}, '', nextPath);
+      }
+      setIsConsoleMode(isConsolePathname(nextPath));
+    };
+
+    window.addEventListener('popstate', syncPath);
+    window.addEventListener('navigatePath', handleNavigatePath);
+    return () => {
+      window.removeEventListener('popstate', syncPath);
+      window.removeEventListener('navigatePath', handleNavigatePath);
+    };
+  }, []);
+
+  const handleExitConsole = () => {
+    window.history.pushState({}, '', '/');
+    setIsConsoleMode(false);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
   return (
     <FirebaseProvider>
-      <div className="bg-black selection:bg-ice-blue selection:text-black text-white min-h-screen">
-        <Navbar />
-        
-        <AnimatePresence mode="wait">
-          {currentPage === 'home' && (
-            <motion.main 
-              key="home"
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-            >
-              <Hero />
-              <LogoCarousel />
-              <FrameworkSection backgroundColor="bg-black" />
-              <ProcessSection backgroundColor="bg-black" />
-              <PricingSection backgroundColor="bg-black" />
-              <LocationsSection backgroundColor="bg-black" />
-              <PolicySection backgroundColor="bg-black" />
-              <Footer backgroundColor="bg-black" />
-            </motion.main>
-          )}
-
-          {currentPage === 'about' && (
-            <motion.div 
-              key="about"
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-            >
-              <AboutPage onBack={() => setCurrentPage('home')} backgroundColor="bg-black" />
-            </motion.div>
-          )}
-
-          {currentPage === 'team' && (
-            <motion.div 
-              key="team"
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-            >
-              <TeamPage onBack={() => setCurrentPage('home')} backgroundColor="bg-black" />
-            </motion.div>
-          )}
-
-          {currentPage === 'vision' && (
-            <motion.div 
-              key="vision"
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-            >
-              <VisionPage onBack={() => setCurrentPage('home')} backgroundColor="bg-black" />
-            </motion.div>
-          )}
-
-          {currentPage === 'merch' && (
-            <motion.div 
-              key="merch"
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-            >
-              <MerchPage onBack={() => setCurrentPage('home')} backgroundColor="bg-black" />
-            </motion.div>
-          )}
-
-          {currentPage === 'camps' && (
-            <motion.div 
-              key="camps"
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-            >
-              <CampsPage onBack={() => setCurrentPage('home')} backgroundColor="bg-black" />
-            </motion.div>
-          )}
-        </AnimatePresence>
-      </div>
+      <SiteContentProvider isConsoleMode={isConsoleMode}>
+        <SiteShell isConsoleMode={isConsoleMode} onExitConsole={handleExitConsole} />
+      </SiteContentProvider>
     </FirebaseProvider>
   );
 }

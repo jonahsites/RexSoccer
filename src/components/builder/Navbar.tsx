@@ -1,34 +1,72 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { Menu, X } from 'lucide-react';
 import { Builder } from '@builder.io/react';
 import { cn } from '../../lib/utils';
+import { useSiteContent } from '../../contexts/SiteContentContext';
+import { BUILT_IN_PAGES } from '../../data/defaultSiteContent';
+import { EditableMediaOverlay, EditableText } from '../console/Editable';
 
-export const Navbar = ({
-  logo = "https://image2url.com/r2/default/images/1774894049292-b9fe06c3-7e1a-4415-a0c6-1f107619d1bb.png",
-  navLinks = [
-    { name: 'Home', href: '#', isPage: true },
-    { name: 'About', href: '#about', isPage: true },
-    { name: 'Vision', href: '#vision', isPage: true },
-    { name: 'Team', href: '#team', isPage: true },
-    { name: 'Camps', href: '#camps', isPage: true },
-    { name: 'Merch', href: '#merch', isPage: true },
-    { name: 'Contact', href: '#contact' },
-  ],
-  ctaText = "Book Now",
-}: {
-  logo?: string;
-  navLinks?: { name: string, href: string, isPage?: boolean }[];
-  ctaText?: string;
-}) => {
+export const Navbar = () => {
   const [isScrolled, setIsScrolled] = useState(false);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
+  const { siteConfig, updateDraftContent, canEdit } = useSiteContent();
+
+  const navContent = siteConfig.content.navbar;
+  const hiddenPages = siteConfig.hiddenPages;
+  const customPages = siteConfig.customPages;
+
+  const navLinks = useMemo(() => {
+    const builtInLinks = BUILT_IN_PAGES
+      .filter((p) => !hiddenPages.includes(p.id))
+      .map((p) => ({
+        name: navContent.pageLabels?.[p.id] || p.defaultLabel,
+        pageId: p.id as string,
+        href: p.id === 'home' ? '#' : `#${p.id}`,
+        isPage: true,
+      }));
+
+    const customLinks = customPages
+      .filter((cp) => cp.showInNav)
+      .map((cp) => ({
+        name: cp.navLabel,
+        pageId: cp.id,
+        href: `#${cp.id}`,
+        isPage: true,
+      }));
+
+    return [
+      ...builtInLinks,
+      ...customLinks,
+      {
+        name: navContent.contactLabel || 'Contact',
+        pageId: 'contact',
+        href: '#contact',
+        isPage: false,
+      },
+    ];
+  }, [navContent, hiddenPages, customPages]);
 
   useEffect(() => {
     const handleScroll = () => setIsScrolled(window.scrollY > 50);
     window.addEventListener('scroll', handleScroll);
     return () => window.removeEventListener('scroll', handleScroll);
   }, []);
+
+  const navigateTo = (link: { pageId: string; href: string; isPage: boolean }) => {
+    if (link.isPage) {
+      window.dispatchEvent(new CustomEvent('changePage', { detail: link.pageId }));
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    } else if (link.href.startsWith('#')) {
+      window.dispatchEvent(new CustomEvent('changePage', { detail: 'home' }));
+      setTimeout(() => {
+        const element = document.getElementById(link.href.replace('#', ''));
+        if (element) {
+          element.scrollIntoView({ behavior: 'smooth' });
+        }
+      }, 100);
+    }
+  };
 
   return (
     <nav className={cn(
@@ -39,17 +77,28 @@ export const Navbar = ({
         <motion.div 
           initial={{ opacity: 0, x: -20 }}
           animate={{ opacity: 1, x: 0 }}
-          className="flex items-center gap-4 group cursor-pointer"
+          className="relative flex items-center gap-4 group cursor-pointer"
           onClick={() => {
             window.dispatchEvent(new CustomEvent('changePage', { detail: 'home' }));
             window.scrollTo({ top: 0, behavior: 'smooth' });
           }}
         >
           <img 
-            src={logo} 
+            src={navContent.logo} 
             alt="REX Logo" 
             className="h-8 md:h-10 brightness-0 invert"
             referrerPolicy="no-referrer"
+          />
+          <EditableMediaOverlay
+            src={navContent.logo}
+            label="Logo"
+            positionClass="-bottom-3 -right-12 scale-90"
+            onSave={(nextUrl) =>
+              updateDraftContent((prev) => ({
+                ...prev,
+                navbar: { ...prev.navbar, logo: nextUrl },
+              }))
+            }
           />
         </motion.div>
 
@@ -57,35 +106,15 @@ export const Navbar = ({
         <div className="hidden md:flex items-center gap-12">
           {navLinks.map((link, i) => (
             <motion.a
-              key={link.name}
+              key={link.pageId}
               href={link.href}
               initial={{ opacity: 0, y: -10 }}
               animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: i * 0.1 }}
+              transition={{ delay: i * 0.05 }}
               className="text-xs font-black uppercase tracking-[0.3em] text-white/40 hover:text-white transition-all relative group/link"
               onClick={(e) => {
-                if (link.isPage) {
-                  e.preventDefault();
-                  window.dispatchEvent(new CustomEvent('changePage', { detail: link.name.toLowerCase().replace(' ', '') }));
-                  window.scrollTo({ top: 0, behavior: 'smooth' });
-                } else if (link.href.startsWith('#')) {
-                  // If we're not on home page, switch to home first
-                  const isHomePage = !['photos', 'team', 'merch', 'vision', 'about'].includes(window.location.hash.replace('#', '')) && 
-                                   document.querySelector('main') !== null;
-                  
-                  // We can check the current page state if we pass it as a prop, 
-                  // but we can also just dispatch the event to switch to home.
-                  e.preventDefault();
-                  window.dispatchEvent(new CustomEvent('changePage', { detail: 'home' }));
-                  
-                  // Wait for the home page to render, then scroll
-                  setTimeout(() => {
-                    const element = document.getElementById(link.href.replace('#', ''));
-                    if (element) {
-                      element.scrollIntoView({ behavior: 'smooth' });
-                    }
-                  }, 100);
-                }
+                e.preventDefault();
+                navigateTo(link);
               }}
             >
               {link.name}
@@ -100,6 +129,7 @@ export const Navbar = ({
               whileHover={{ scale: 1.05 }}
               whileTap={{ scale: 0.95 }}
               onClick={() => {
+                if (canEdit) return;
                 const element = document.getElementById('pricing');
                 if (element) {
                   element.scrollIntoView({ behavior: 'smooth' });
@@ -112,7 +142,16 @@ export const Navbar = ({
               }}
               className="bg-white text-black px-8 py-3 rounded-xl text-xs font-black uppercase tracking-widest hover:bg-ice-blue hover:text-black transition-all duration-500 shadow-2xl shadow-white/10"
             >
-              {ctaText}
+              <EditableText
+                label="Nav CTA Button"
+                value={navContent.ctaText}
+                onSave={(val) =>
+                  updateDraftContent((prev) => ({
+                    ...prev,
+                    navbar: { ...prev.navbar, ctaText: val },
+                  }))
+                }
+              />
             </motion.button>
           </div>
         </div>
@@ -138,24 +177,12 @@ export const Navbar = ({
             <div className="flex flex-col p-6 gap-6">
               {navLinks.map((link) => (
                 <a 
-                  key={link.name} 
+                  key={link.pageId} 
                   href={link.href} 
                   onClick={(e) => {
                     setIsMobileMenuOpen(false);
-                    if (link.isPage) {
-                      e.preventDefault();
-                      window.dispatchEvent(new CustomEvent('changePage', { detail: link.name.toLowerCase().replace(' ', '') }));
-                      window.scrollTo({ top: 0, behavior: 'smooth' });
-                    } else if (link.href.startsWith('#')) {
-                      e.preventDefault();
-                      window.dispatchEvent(new CustomEvent('changePage', { detail: 'home' }));
-                      setTimeout(() => {
-                        const element = document.getElementById(link.href.replace('#', ''));
-                        if (element) {
-                          element.scrollIntoView({ behavior: 'smooth' });
-                        }
-                      }, 100);
-                    }
+                    e.preventDefault();
+                    navigateTo(link);
                   }}
                   className="text-lg font-bold uppercase tracking-tighter text-white/80 hover:text-white transition-colors"
                 >
@@ -177,7 +204,7 @@ export const Navbar = ({
                 }}
                 className="bg-white text-black hover:bg-ice-blue w-full py-4 rounded-xl font-black uppercase tracking-widest transition-all duration-300 mt-2"
               >
-                Book Training
+                {navContent.ctaText}
               </button>
             </div>
           </motion.div>
@@ -189,26 +216,5 @@ export const Navbar = ({
 
 Builder.registerComponent(Navbar, {
   name: 'Navbar',
-  inputs: [
-    { name: 'logo', type: 'file', defaultValue: "https://image2url.com/r2/default/images/1774894049292-b9fe06c3-7e1a-4415-a0c6-1f107619d1bb.png" },
-    {
-      name: 'navLinks',
-      type: 'list',
-      subFields: [
-        { name: 'name', type: 'string' },
-        { name: 'href', type: 'string' },
-        { name: 'isPage', type: 'boolean' },
-      ],
-      defaultValue: [
-        { name: 'Home', href: '#', isPage: true },
-        { name: 'About', href: '#about', isPage: true },
-        { name: 'Vision', href: '#vision', isPage: true },
-        { name: 'Team', href: '#team', isPage: true },
-        { name: 'Camps', href: '#camps', isPage: true },
-        { name: 'Merch', href: '#merch', isPage: true },
-        { name: 'Contact', href: '#contact' },
-      ],
-    },
-    { name: 'ctaText', type: 'string', defaultValue: "Book Now" },
-  ],
+  inputs: [],
 });
