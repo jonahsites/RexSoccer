@@ -26,8 +26,17 @@ import { CustomTemplatePage } from './components/console/CustomTemplatePage';
 import { ConsoleGateAndStudio } from './components/console/ConsoleStudioBar';
 import { BuiltInPageId } from './types/siteContent';
 
-function isConsolePathname(pathname: string): boolean {
-  return pathname === '/console' || pathname.startsWith('/console/');
+function isConsoleLocation(): boolean {
+  const pathname = window.location.pathname.replace(/\/+$/, '');
+  const hash = window.location.hash.toLowerCase();
+  const params = new URLSearchParams(window.location.search);
+  return (
+    pathname === '/console' ||
+    pathname.startsWith('/console/') ||
+    hash === '#/console' ||
+    hash.startsWith('#/console/') ||
+    params.get('console') === '1'
+  );
 }
 
 const SiteShell: React.FC<{
@@ -173,13 +182,11 @@ const SiteShell: React.FC<{
 };
 
 function App() {
-  const [isConsoleMode, setIsConsoleMode] = useState<boolean>(() =>
-    isConsolePathname(window.location.pathname)
-  );
+  const [isConsoleMode, setIsConsoleMode] = useState<boolean>(() => isConsoleLocation());
 
   useEffect(() => {
     const syncPath = () => {
-      setIsConsoleMode(isConsolePathname(window.location.pathname));
+      setIsConsoleMode(isConsoleLocation());
     };
 
     const handleNavigatePath = (e: Event) => {
@@ -187,13 +194,15 @@ function App() {
       if (window.location.pathname !== nextPath) {
         window.history.pushState({}, '', nextPath);
       }
-      setIsConsoleMode(isConsolePathname(nextPath));
+      setIsConsoleMode(isConsoleLocation());
     };
 
     window.addEventListener('popstate', syncPath);
+    window.addEventListener('hashchange', syncPath);
     window.addEventListener('navigatePath', handleNavigatePath);
     return () => {
       window.removeEventListener('popstate', syncPath);
+      window.removeEventListener('hashchange', syncPath);
       window.removeEventListener('navigatePath', handleNavigatePath);
     };
   }, []);

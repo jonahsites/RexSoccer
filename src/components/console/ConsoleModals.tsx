@@ -197,6 +197,12 @@ export const ImageEditorModal: React.FC = () => {
         }),
       });
 
+      const contentType = res.headers.get('content-type') || '';
+      if (!contentType.includes('application/json')) {
+        throw new Error(
+          'File upload server is unavailable on static hosting. Paste an external image URL below or upload from your AI Studio preview URL.'
+        );
+      }
       const data = await res.json();
       if (!res.ok) {
         throw new Error(data.error || 'Upload failed');
