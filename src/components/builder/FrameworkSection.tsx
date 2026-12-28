@@ -129,23 +129,38 @@ export const FrameworkSection = ({ backgroundColor = "bg-black" }: { backgroundC
           <div className="lg:col-span-4 flex justify-center order-first lg:order-none">
             <SectionReveal yOffset={40} className="w-full max-w-[420px]">
               <div className="relative aspect-[3/4] w-full rounded-3xl overflow-hidden bg-zinc-950 border border-white/10 shadow-[0_25px_60px_rgba(0,0,0,0.9)] group">
-                {fw.mediaType === 'image' && fw.imageUrl ? (
-                  <img
-                    src={fw.imageUrl}
-                    alt="Framework Showcase"
-                    className="w-full h-full object-cover transition-transform duration-1000 ease-out group-hover:scale-105"
-                    referrerPolicy="no-referrer"
-                  />
-                ) : (
-                  <video 
-                    src={fw.videoUrl || "/framework_training.mp4"}
-                    autoPlay
-                    loop
-                    muted
-                    playsInline
-                    className="w-full h-full object-cover transition-transform duration-1000 ease-out group-hover:scale-105"
-                  />
-                )}
+                {(() => {
+                  const heroShowcaseVideo =
+                    siteConfig.content.hero.mediaShowcase?.videoUrl || '/framework_training.mp4';
+                  const activeVideoUrl = fw.videoUrl || '/framework_training.mp4';
+                  const isDuplicatedHeroVideo =
+                    fw.mediaType === 'video' && activeVideoUrl === heroShowcaseVideo;
+                  const shouldRenderImage =
+                    (fw.mediaType === 'image' && Boolean(fw.imageUrl)) ||
+                    (isDuplicatedHeroVideo && Boolean(fw.imageUrl));
+
+                  if (shouldRenderImage) {
+                    return (
+                      <img
+                        src={fw.imageUrl}
+                        alt="REX Soccer in-person pressure training"
+                        className="w-full h-full object-cover transition-transform duration-1000 ease-out group-hover:scale-105"
+                        referrerPolicy="no-referrer"
+                      />
+                    );
+                  }
+
+                  return (
+                    <video
+                      src={activeVideoUrl}
+                      autoPlay
+                      loop
+                      muted
+                      playsInline
+                      className="w-full h-full object-cover transition-transform duration-1000 ease-out group-hover:scale-105"
+                    />
+                  );
+                })()}
 
                 <EditableMediaOverlay
                   src={fw.imageUrl || ''}

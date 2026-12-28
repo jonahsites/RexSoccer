@@ -26,6 +26,7 @@ export const DEFAULT_SITE_CONTENT: SiteContent = {
   hero: {
     backgroundImage: "https://lh3.googleusercontent.com/d/12zXZLM4fkxjrA7bKv083_aXjU5RgNyza",
     badgeText: "RAZA ELITE XPERIENCE",
+    socialProofBadge: "1,000+ Players Trained.",
     rLogo: "https://image2url.com/r2/default/images/1774365332136-abfdbeec-2f4c-4764-b03d-28d5f258f9d0.png",
     soccerBall: "https://lh3.googleusercontent.com/d/1_0Zz9I3EBG0HB1jdFZ8nJuuFg-QFaiDM",
     xLogo: "https://image2url.com/r2/default/images/1774365460719-25193da0-b4be-4342-bcd6-7d809edf0367.png",
@@ -35,10 +36,20 @@ export const DEFAULT_SITE_CONTENT: SiteContent = {
       "https://lh3.googleusercontent.com/d/1dgo0R5kV4CiFJbPrbWYXXkiEYZB_tpur",
       "https://lh3.googleusercontent.com/d/17-WgHpcVvqkbPtU_buTkk-NECbX4vrCy",
     ],
-    mainTitle: " ",
-    subtext: " ",
+    mainTitle: "BECOME THE PLAYER COACHES NOTICE.",
+    subtext: "Specialized, high-intensity soccer training focused on technical precision, faster decision-making, and real-game performance.",
     cta1Text: "Book Training",
     cta2Text: "Our Mission",
+    // Replace these URLs directly (or edit them inside /console) when final media assets are ready.
+    mediaShowcase: {
+      videoUrl: "/framework_training.mp4",
+      posterImage: "/framework_training_poster.jpg",
+      videoAlt: "REX Soccer in-person training session",
+      leftImage: "https://lh3.googleusercontent.com/d/1xlS3iy294TeCPthMCVFNupTDq3Hgq1-f", // Replaceable side photo 1
+      leftCaption: "Professional-Level Training.",
+      rightImage: "https://lh3.googleusercontent.com/d/14IUgfSeBycgOC2gys21SPMFOV6fUzaTC", // Replaceable side photo 2
+      rightCaption: "100+ Collegiate & Pro Players Trained.",
+    },
   },
   logoCarousel: {
     headingBefore: "Rex Soccer has developed players from more than",
@@ -99,8 +110,8 @@ export const DEFAULT_SITE_CONTENT: SiteContent = {
     badgeText: "THE DEVELOPMENT",
     title: "BUILT FOR THE ELITE GAME.",
     subtitle: "",
-    mediaType: "video",
-    videoUrl: "/framework_training.mp4",
+    mediaType: "image",
+    videoUrl: "",
     imageUrl: "https://lh3.googleusercontent.com/d/12DZSzJvEIHWLiaFVy76PR-nx2S35kGom",
     centerBadgeLeft: "IN-PERSON PRESSURE TRAINING",
     centerBadgeRight: "REX LAB",

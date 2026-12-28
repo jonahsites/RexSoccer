@@ -8,6 +8,7 @@ import { SiteContentProvider, useSiteContent } from './contexts/SiteContentConte
 // Builder & Site Components
 import { Navbar } from './components/builder/Navbar';
 import { Hero } from './components/builder/Hero';
+import { TrainingMediaSection } from './components/builder/TrainingMediaSection';
 import { FrameworkSection } from './components/builder/FrameworkSection';
 import { PricingSection } from './components/builder/PricingSection';
 import { LocationsSection } from './components/builder/LocationsSection';
@@ -85,11 +86,12 @@ const SiteShell: React.FC<{
         {effectivePage === 'home' && (
           <motion.main
             key="home"
-            initial={{ opacity: 0 }}
+            initial={false}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
           >
             <Hero />
+            <TrainingMediaSection />
             <LogoCarousel />
             <FrameworkSection backgroundColor="bg-black" />
             <ProcessSection backgroundColor="bg-black" />

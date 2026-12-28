@@ -1,272 +1,151 @@
-import React, { useRef, useState, useEffect } from 'react';
-import { motion, useScroll, useTransform } from 'motion/react';
+import React from 'react';
+import { motion, useReducedMotion } from 'motion/react';
 import { ArrowRight } from 'lucide-react';
 import { Builder } from '@builder.io/react';
 import { useSiteContent } from '../../contexts/SiteContentContext';
-import { EditableMediaOverlay, EditableText } from '../console/Editable';
+import { DEFAULT_SITE_CONTENT } from '../../data/defaultSiteContent';
+import { EditableText } from '../console/Editable';
 
 export const Hero = () => {
   const { siteConfig, updateDraftContent, canEdit } = useSiteContent();
   const hero = siteConfig.content.hero;
+  const shouldReduceMotion = useReducedMotion();
 
-  const containerRef = useRef(null);
-  const [isMobile, setIsMobile] = useState(false);
+  const socialProofText =
+    hero.socialProofBadge?.trim() || DEFAULT_SITE_CONTENT.hero.socialProofBadge || '1,000+ Players Trained.';
+  const headlineText =
+    hero.mainTitle?.trim() || DEFAULT_SITE_CONTENT.hero.mainTitle;
+  const supportingText =
+    hero.subtext?.trim() || DEFAULT_SITE_CONTENT.hero.subtext;
 
-  useEffect(() => {
-    const checkMobile = () => setIsMobile(window.innerWidth < 768);
-    checkMobile();
-    window.addEventListener('resize', checkMobile);
-    return () => window.removeEventListener('resize', checkMobile);
-  }, []);
-
-  const { scrollYProgress } = useScroll({
-    target: containerRef,
-    offset: ["start start", "end start"]
-  });
-
-  const scale = useTransform(scrollYProgress, [0, 1], [1, 1.1]);
-  const opacity = useTransform(scrollYProgress, [0, 0.8], [1, 0]);
-  const y = useTransform(scrollYProgress, [0, 1], [0, 100]);
-
-  const rexX = useTransform(scrollYProgress, [0, 1], [isMobile ? -80 : -300, isMobile ? -250 : -700]);
-  const soccerX = useTransform(scrollYProgress, [0, 1], [isMobile ? 80 : 250, isMobile ? 250 : 650]);
-  const ballRotate = useTransform(scrollYProgress, [0, 1], [0, 720]);
-  const ballScale = useTransform(scrollYProgress, [0, 0.5, 1], [1, 1.2, 1]);
+  const revealInitial = shouldReduceMotion ? false : { opacity: 1, y: 14 };
+  const revealAnimate = { opacity: 1, y: 0 };
+  const revealEase = [0.22, 1, 0.36, 1] as const;
 
   return (
-    <section ref={containerRef} className="relative h-screen w-full flex items-start justify-center overflow-hidden">
-      <div className="sticky top-0 h-screen w-full flex items-center justify-center">
-        <motion.div 
-          style={{ scale, opacity }}
-          className="absolute inset-0 z-0"
+    <section
+      id="hero"
+      className="relative w-full bg-black text-white pt-32 sm:pt-36 md:pt-40 pb-10 sm:pb-12 md:pb-16 px-5 sm:px-8 overflow-x-clip"
+    >
+      {/* Subtle ambient glow keeping the canvas pure black and cohesive with REX ice blue */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute top-0 left-1/2 -translate-x-1/2 w-[900px] max-w-[140vw] h-[420px] rounded-full bg-ice-blue/[0.06] blur-[140px]"
+      />
+
+      <div className="relative z-10 max-w-5xl mx-auto text-center flex flex-col items-center">
+        {/* Compact social-proof badge */}
+        <motion.div
+          initial={revealInitial}
+          animate={revealAnimate}
+          transition={{ duration: shouldReduceMotion ? 0 : 0.55, ease: revealEase }}
+          className="mb-6 sm:mb-7"
         >
-          <div className="absolute inset-0 bg-black/70 z-10" />
-          <div className="absolute top-0 left-0 w-full h-full bg-gradient-to-br from-white/10 to-transparent z-[5]" />
-          <img 
-            src={hero.backgroundImage} 
-            alt="Soccer Field"
-            className="w-full h-full object-cover opacity-30"
-            referrerPolicy="no-referrer"
-          />
+          <span className="inline-flex items-center px-3.5 py-1.5 rounded-md border border-white/15 bg-white/[0.04] text-[11px] sm:text-xs font-semibold uppercase tracking-[0.2em] text-ice-blue tabular-nums">
+            <EditableText
+              label="Social Proof Badge"
+              value={socialProofText}
+              onSave={(val) =>
+                updateDraftContent((prev) => ({
+                  ...prev,
+                  hero: { ...prev.hero, socialProofBadge: val },
+                }))
+              }
+            />
+          </span>
         </motion.div>
 
-        <EditableMediaOverlay
-          src={hero.backgroundImage}
-          label="Hero Background"
-          positionClass="top-24 left-6"
-          onSave={(nextUrl) =>
-            updateDraftContent((prev) => ({
-              ...prev,
-              hero: { ...prev.hero, backgroundImage: nextUrl },
-            }))
-          }
-        />
-
-        <div className="relative z-30 text-center px-6 w-full">
-          <motion.div style={{ y, opacity }}>
-            <div className={`absolute inset-0 ${canEdit ? 'z-20 pointer-events-auto opacity-45' : 'z-[-1] opacity-30 pointer-events-none'} overflow-hidden`}>
-              <div className="grid grid-cols-2 md:grid-cols-4 gap-2 md:gap-2.5 w-[108%] h-[110%] -translate-x-[4%] -translate-y-5 bg-black">
-                {hero.bgGridImages.slice(0, 4).map((gridImg, idx) => (
-                  <div key={idx} className="relative w-full h-full overflow-hidden">
-                    <img src={gridImg} className="w-full h-full object-cover contrast-[1.1]" referrerPolicy="no-referrer" />
-                    <EditableMediaOverlay
-                      src={gridImg}
-                      label={`Hero Tile ${idx + 1}`}
-                      positionClass="bottom-4 left-4"
-                      onSave={(nextUrl) =>
-                        updateDraftContent((prev) => ({
-                          ...prev,
-                          hero: {
-                            ...prev.hero,
-                            bgGridImages: prev.hero.bgGridImages.map((item, i) => (i === idx ? nextUrl : item)),
-                          },
-                        }))
-                      }
-                    />
-                  </div>
-                ))}
-                <div className="w-full h-full bg-black" />
-                <div className="w-full h-full bg-black" />
-                <div className="w-full h-full bg-black" />
-                <div className="w-full h-full bg-black" />
-              </div>
-            </div>
-
-            <motion.div
-              initial={{ opacity: 0, y: 20 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.8 }}
-              className="mb-12 relative z-30"
-            >
-              <span className="inline-block text-xs font-black uppercase tracking-[0.5em] text-white bg-white/5 px-6 py-3 rounded-full border border-white/10">
-                <EditableText
-                  label="Hero Badge"
-                  value={hero.badgeText}
-                  onSave={(val) =>
-                    updateDraftContent((prev) => ({
-                      ...prev,
-                      hero: { ...prev.hero, badgeText: val },
-                    }))
-                  }
-                />
-              </span>
-            </motion.div>
-            
-            <div className="relative flex items-center justify-center mb-12 h-48 md:h-80 pointer-events-none">
-              <motion.div 
-                style={{ x: rexX }}
-                initial={{ opacity: 0, y: 20 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.8, delay: 0.2 }}
-                className="absolute z-11 select-none w-[140px] md:w-[300px] opacity-20 top-12 md:top-11.75 md:ml-69"
-              >
-                <img 
-                  src={hero.rLogo} 
-                  alt="R Logo" 
-                  className="w-full h-auto brightness-0 invert"
-                  referrerPolicy="no-referrer"
-                />
-              </motion.div>
-
-              <motion.div 
-                style={{ rotate: ballRotate, scale: ballScale }}
-                initial={{ opacity: 0, scale: 0 }}
-                animate={{ opacity: 1, scale: 1 }}
-                transition={{ delay: 0.6, duration: 0.8, type: "spring" }}
-                className="hidden relative z-20 w-32 h-32 md:w-64 md:h-64 mx-16 top-5"
-              >
-                <div className="absolute inset-0 bg-ice-blue/10 blur-3xl rounded-full" />
-                <img 
-                  src={hero.soccerBall} 
-                  alt="Soccer Ball"
-                  className="w-full h-full object-contain relative z-10 drop-shadow-[0_0_50px_rgba(255,255,255,0.05)]"
-                  referrerPolicy="no-referrer"
-                />
-              </motion.div> 
-
-              <motion.div 
-                style={{ x: soccerX }}
-                initial={{ opacity: 0, y: 20 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.8, delay: 0.8 }}
-                className="absolute z-10 select-none w-[140px] md:w-[300px] top-16 md:top-20 md:-ml-60"
-              >
-                <img 
-                  src={hero.xLogo} 
-                  alt="X Logo" 
-                  className="w-full h-auto brightness-0 invert"
-                  referrerPolicy="no-referrer"
-                />
-              </motion.div>
-            </div>
-
-            <motion.p 
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              transition={{ delay: 0.4, duration: 1 }}
-              className="max-w-2xl mx-auto text-white text-base md:text-2xl font-black mb-2 uppercase tracking-[0.2em] relative z-30"
-            >
-              {hero.mainTitle?.trim() || canEdit ? (
-                <EditableText
-                  label="Hero Headline"
-                  value={hero.mainTitle}
-                  onSave={(val) =>
-                    updateDraftContent((prev) => ({
-                      ...prev,
-                      hero: { ...prev.hero, mainTitle: val || ' ' },
-                    }))
-                  }
-                >
-                  {hero.mainTitle?.trim() ? hero.mainTitle : canEdit ? '+ Add Hero Title' : ' '}
-                </EditableText>
-              ) : (
-                hero.mainTitle
-              )}
-            </motion.p>
-
-            <motion.p 
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              transition={{ delay: 0.5, duration: 1 }}
-              className="max-w-2xl mx-auto text-white/80 text-sm md:text-base font-black mb-12 leading-relaxed uppercase tracking-[0.4em] relative z-30"
-            >
-              {hero.subtext?.trim() || canEdit ? (
-                <EditableText
-                  label="Hero Subtitle"
-                  value={hero.subtext}
-                  onSave={(val) =>
-                    updateDraftContent((prev) => ({
-                      ...prev,
-                      hero: { ...prev.hero, subtext: val || ' ' },
-                    }))
-                  }
-                >
-                  {hero.subtext?.trim() ? hero.subtext : canEdit ? '+ Add Hero Subtitle' : ' '}
-                </EditableText>
-              ) : (
-                hero.subtext
-              )}
-            </motion.p>
-
-            <motion.div 
-              initial={{ opacity: 0, y: 20 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: 0.7, duration: 0.8 }}
-              className="flex flex-col sm:flex-row items-center justify-center gap-6 mt-12 md:mt-24 relative z-30"
-            >
-              <motion.button 
-                whileHover={{ scale: 1.05 }}
-                whileTap={{ scale: 0.95 }}
-                onClick={() => {
-                  if (canEdit) return;
-                  document.getElementById('pricing')?.scrollIntoView({ behavior: 'smooth' });
-                }}
-                className="bg-white text-black hover:bg-ice-blue hover:text-black px-12 py-5 rounded-xl font-black uppercase tracking-widest text-xs transition-all shadow-2xl shadow-white/5"
-              >
-                <EditableText
-                  label="Primary CTA Button"
-                  value={hero.cta1Text}
-                  onSave={(val) =>
-                    updateDraftContent((prev) => ({
-                      ...prev,
-                      hero: { ...prev.hero, cta1Text: val },
-                    }))
-                  }
-                />
-              </motion.button>
-              <motion.button 
-                whileHover={{ scale: 1.05 }}
-                whileTap={{ scale: 0.95 }}
-                onClick={() => {
-                  if (canEdit) return;
-                  window.dispatchEvent(new CustomEvent('changePage', { detail: 'about' }));
-                }}
-                className="bg-white text-black hover:bg-ice-blue hover:text-black px-12 py-5 rounded-xl font-black uppercase tracking-widest text-xs flex items-center gap-3 transition-all shadow-2xl shadow-white/5"
-              >
-                <EditableText
-                  label="Secondary CTA Button"
-                  value={hero.cta2Text}
-                  onSave={(val) =>
-                    updateDraftContent((prev) => ({
-                      ...prev,
-                      hero: { ...prev.hero, cta2Text: val },
-                    }))
-                  }
-                />
-                <ArrowRight className="w-4 h-4" />
-              </motion.button>
-            </motion.div>
-          </motion.div>
-        </div>
-
-        <motion.div 
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          transition={{ delay: 1.5 }}
-          className="hidden absolute bottom-12 left-1/2 -translate-x-1/2 flex flex-col items-center gap-3"
+        {/* Centered bold condensed headline */}
+        <motion.h1
+          initial={revealInitial}
+          animate={revealAnimate}
+          transition={{ duration: shouldReduceMotion ? 0 : 0.65, delay: shouldReduceMotion ? 0 : 0.08, ease: revealEase }}
+          className="text-white font-bold uppercase tracking-[0.015em] leading-[0.92] text-balance max-w-4xl mx-auto mb-5 sm:mb-6"
+          style={{
+            fontFamily: "var(--font-condensed), 'Bebas Neue', sans-serif",
+            fontSize: 'clamp(3.1rem, 8.2vw, 6.5rem)',
+          }}
         >
-          <div className="w-[1px] h-12 bg-gradient-to-b from-ice-blue to-transparent" />
-          <span className="text-[10px] font-black uppercase tracking-[0.5em] text-ice-blue">Scroll</span>
+          <EditableText
+            label="Hero Headline"
+            value={headlineText}
+            multiline
+            onSave={(val) =>
+              updateDraftContent((prev) => ({
+                ...prev,
+                hero: { ...prev.hero, mainTitle: val },
+              }))
+            }
+          />
+        </motion.h1>
+
+        {/* Concise supporting copy */}
+        <motion.p
+          initial={revealInitial}
+          animate={revealAnimate}
+          transition={{ duration: shouldReduceMotion ? 0 : 0.65, delay: shouldReduceMotion ? 0 : 0.16, ease: revealEase }}
+          className="text-white/70 text-base sm:text-lg leading-relaxed max-w-2xl mx-auto font-normal mb-8 sm:mb-10"
+        >
+          <EditableText
+            label="Hero Supporting Copy"
+            value={supportingText}
+            multiline
+            onSave={(val) =>
+              updateDraftContent((prev) => ({
+                ...prev,
+                hero: { ...prev.hero, subtext: val },
+              }))
+            }
+          />
+        </motion.p>
+
+        {/* Primary & secondary CTAs */}
+        <motion.div
+          initial={revealInitial}
+          animate={revealAnimate}
+          transition={{ duration: shouldReduceMotion ? 0 : 0.6, delay: shouldReduceMotion ? 0 : 0.24, ease: revealEase }}
+          className="flex flex-col sm:flex-row items-stretch sm:items-center justify-center gap-3.5 sm:gap-4 w-full sm:w-auto"
+        >
+          <button
+            type="button"
+            onClick={() => {
+              if (canEdit) return;
+              document.getElementById('pricing')?.scrollIntoView({ behavior: 'smooth' });
+            }}
+            className="min-h-[48px] px-8 py-3.5 rounded-xl bg-white text-black hover:bg-ice-blue transition-colors duration-200 font-bold uppercase tracking-[0.14em] text-xs whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ice-blue"
+          >
+            <EditableText
+              label="Primary CTA Button"
+              value={hero.cta1Text}
+              onSave={(val) =>
+                updateDraftContent((prev) => ({
+                  ...prev,
+                  hero: { ...prev.hero, cta1Text: val },
+                }))
+              }
+            />
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              if (canEdit) return;
+              window.dispatchEvent(new CustomEvent('changePage', { detail: 'about' }));
+            }}
+            className="min-h-[48px] px-8 py-3.5 rounded-xl bg-transparent text-white border border-white/25 hover:border-ice-blue hover:text-ice-blue transition-colors duration-200 font-bold uppercase tracking-[0.14em] text-xs inline-flex items-center justify-center gap-2.5 whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ice-blue"
+          >
+            <EditableText
+              label="Secondary CTA Button"
+              value={hero.cta2Text}
+              onSave={(val) =>
+                updateDraftContent((prev) => ({
+                  ...prev,
+                  hero: { ...prev.hero, cta2Text: val },
+                }))
+              }
+            />
+            <ArrowRight className="w-4 h-4 shrink-0" aria-hidden="true" />
+          </button>
         </motion.div>
       </div>
     </section>

@@ -37,9 +37,27 @@ function mergeContentWithDefaults(loaded?: Partial<SiteContent> | null): SiteCon
     hero: {
       ...DEFAULT_SITE_CONTENT.hero,
       ...(loaded.hero || {}),
+      socialProofBadge: loaded.hero?.socialProofBadge?.trim()
+        ? loaded.hero.socialProofBadge
+        : DEFAULT_SITE_CONTENT.hero.socialProofBadge,
+      mainTitle: loaded.hero?.mainTitle?.trim()
+        ? loaded.hero.mainTitle
+        : DEFAULT_SITE_CONTENT.hero.mainTitle,
+      subtext: loaded.hero?.subtext?.trim()
+        ? loaded.hero.subtext
+        : DEFAULT_SITE_CONTENT.hero.subtext,
       bgGridImages: loaded.hero?.bgGridImages?.length
         ? loaded.hero.bgGridImages
         : DEFAULT_SITE_CONTENT.hero.bgGridImages,
+      mediaShowcase: {
+        ...DEFAULT_SITE_CONTENT.hero.mediaShowcase!,
+        ...(loaded.hero?.mediaShowcase || {}),
+        posterImage:
+          loaded.hero?.mediaShowcase?.posterImage &&
+          loaded.hero.mediaShowcase.videoUrl !== '/framework_training.mp4'
+            ? loaded.hero.mediaShowcase.posterImage
+            : DEFAULT_SITE_CONTENT.hero.mediaShowcase!.posterImage,
+      },
     },
     logoCarousel: {
       ...DEFAULT_SITE_CONTENT.logoCarousel,

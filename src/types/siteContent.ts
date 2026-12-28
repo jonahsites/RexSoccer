@@ -134,6 +134,7 @@ export interface SiteContent {
   hero: {
     backgroundImage: string;
     badgeText: string;
+    socialProofBadge?: string;
     rLogo: string;
     soccerBall: string;
     xLogo: string;
@@ -142,6 +143,15 @@ export interface SiteContent {
     subtext: string;
     cta1Text: string;
     cta2Text: string;
+    mediaShowcase?: {
+      videoUrl: string;
+      posterImage?: string;
+      videoAlt?: string;
+      leftImage: string;
+      leftCaption: string;
+      rightImage: string;
+      rightCaption: string;
+    };
   };
   logoCarousel: {
     headingBefore: string;
