@@ -75,6 +75,14 @@ function mergeContentWithDefaults(loaded?: Partial<SiteContent> | null): SiteCon
     framework: {
       ...DEFAULT_SITE_CONTENT.framework,
       ...(loaded.framework || {}),
+      mediaType:
+        !loaded.framework?.videoUrl
+          ? 'video'
+          : (loaded.framework?.mediaType || DEFAULT_SITE_CONTENT.framework.mediaType),
+      videoUrl:
+        loaded.framework?.videoUrl?.trim()
+          ? loaded.framework.videoUrl
+          : DEFAULT_SITE_CONTENT.framework.videoUrl,
       imageUrl:
         !loaded.framework?.imageUrl ||
         loaded.framework.imageUrl ===

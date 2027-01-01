@@ -1,24 +1,45 @@
-import React from 'react';
+import React, { useEffect, useRef } from 'react';
 import { Zap, Target, GitFork } from 'lucide-react';
 import { Builder } from '@builder.io/react';
+import { useReducedMotion } from 'motion/react';
 import { SectionReveal } from './SectionReveal';
 import { useSiteContent } from '../../contexts/SiteContentContext';
+import { DEFAULT_SITE_CONTENT } from '../../data/defaultSiteContent';
 import { EditableMediaOverlay, EditableText } from '../console/Editable';
 
 interface FrameworkSectionProps {
   backgroundColor?: string;
-  mediaSlotRef?: React.RefObject<HTMLDivElement | null>;
-  useTravelingVideo?: boolean;
   key?: React.Key;
 }
 
 export const FrameworkSection = ({
-  backgroundColor = "bg-black",
-  mediaSlotRef,
-  useTravelingVideo = false,
+  backgroundColor = 'bg-black',
 }: FrameworkSectionProps) => {
   const { siteConfig, updateDraftContent, canEdit } = useSiteContent();
+  const shouldReduceMotion = useReducedMotion();
+  const videoRef = useRef<HTMLVideoElement>(null);
+
   const fw = siteConfig.content.framework;
+  const showcaseDefaults = DEFAULT_SITE_CONTENT.hero.mediaShowcase!;
+  const showcase = {
+    ...showcaseDefaults,
+    ...(siteConfig.content.hero.mediaShowcase || {}),
+  };
+
+  const activeVideoUrl = fw.videoUrl || showcase.videoUrl || '/framework_training.mp4';
+  const activePoster = showcase.posterImage || '/framework_training_poster.jpg';
+
+  useEffect(() => {
+    const video = videoRef.current;
+    if (!video || shouldReduceMotion) return;
+    video.muted = true;
+    const playPromise = video.play();
+    if (playPromise && typeof playPromise.catch === 'function') {
+      playPromise.catch(() => {
+        // Autoplay may be blocked; poster and native controls remain interactive
+      });
+    }
+  }, [shouldReduceMotion, activeVideoUrl]);
 
   const updateFeature = (index: number, field: 'title' | 'description', value: string) => {
     updateDraftContent((prev) => ({
@@ -136,76 +157,74 @@ export const FrameworkSection = ({
             </SectionReveal>
           </div>
 
-          {/* Center Column */}
+          {/* Center Column — training video lives here permanently */}
           <div className="lg:col-span-4 flex justify-center order-first lg:order-none">
             <div className="w-full max-w-[420px]">
-              <div
-                ref={mediaSlotRef}
-                className="relative aspect-[3/4] w-full rounded-3xl overflow-hidden bg-zinc-950 border border-white/10 shadow-[0_25px_60px_rgba(0,0,0,0.9)] group"
-              >
-                {(() => {
-                  const heroShowcaseVideo =
-                    siteConfig.content.hero.mediaShowcase?.videoUrl || '/framework_training.mp4';
-                  const activeVideoUrl = fw.videoUrl || '/framework_training.mp4';
-                  const isDuplicatedHeroVideo =
-                    fw.mediaType === 'video' && activeVideoUrl === heroShowcaseVideo;
-                  const shouldRenderImage =
-                    (fw.mediaType === 'image' && Boolean(fw.imageUrl)) ||
-                    (isDuplicatedHeroVideo && Boolean(fw.imageUrl)) ||
-                    (useTravelingVideo && Boolean(fw.imageUrl));
-
-                  if (shouldRenderImage) {
-                    return (
-                      <img
-                        src={fw.imageUrl}
-                        alt="REX Soccer in-person pressure training"
-                        className="w-full h-full object-cover object-[50%_25%] transition-transform duration-1000 ease-out group-hover:scale-105"
-                        referrerPolicy="no-referrer"
-                      />
-                    );
-                  }
-
-                  return (
-                    <video
-                      src={activeVideoUrl}
-                      autoPlay
-                      loop
-                      muted
-                      playsInline
-                      className="w-full h-full object-cover object-center transition-transform duration-1000 ease-out group-hover:scale-105"
-                    />
-                  );
-                })()}
+              <div className="relative aspect-[3/4] w-full rounded-3xl overflow-hidden bg-zinc-950 border border-white/10 shadow-[0_25px_60px_rgba(0,0,0,0.9)] group">
+                <video
+                  ref={videoRef}
+                  src={activeVideoUrl}
+                  poster={activePoster}
+                  aria-label={showcase.videoAlt || 'REX Soccer training video'}
+                  autoPlay={!shouldReduceMotion}
+                  loop
+                  muted
+                  playsInline
+                  controls
+                  preload="auto"
+                  className="w-full h-full object-cover object-center bg-zinc-950"
+                />
 
                 <EditableMediaOverlay
-                  src={fw.imageUrl || ''}
+                  src={activePoster}
                   allowVideo
-                  mediaType={fw.mediaType}
-                  videoUrl={fw.videoUrl}
-                  label="Center Media"
+                  mediaType="video"
+                  videoUrl={activeVideoUrl}
+                  label="Center Training Video"
+                  positionClass="top-3 right-3"
                   onSave={(nextUrl) =>
                     updateDraftContent((prev) => ({
                       ...prev,
-                      framework: { ...prev.framework, mediaType: 'image', imageUrl: nextUrl },
-                    }))
-                  }
-                  onSaveMedia={(nextType, nextUrl) =>
-                    updateDraftContent((prev) => ({
-                      ...prev,
-                      framework: {
-                        ...prev.framework,
-                        mediaType: nextType,
-                        ...(nextType === 'image' ? { imageUrl: nextUrl } : { videoUrl: nextUrl }),
+                      hero: {
+                        ...prev.hero,
+                        mediaShowcase: {
+                          ...showcaseDefaults,
+                          ...(prev.hero.mediaShowcase || {}),
+                          posterImage: nextUrl,
+                        },
                       },
                     }))
                   }
+                  onSaveMedia={(nextType, nextUrl) => {
+                    if (nextType === 'video') {
+                      updateDraftContent((prev) => ({
+                        ...prev,
+                        framework: {
+                          ...prev.framework,
+                          mediaType: 'video',
+                          videoUrl: nextUrl,
+                        },
+                      }));
+                    } else {
+                      updateDraftContent((prev) => ({
+                        ...prev,
+                        hero: {
+                          ...prev.hero,
+                          mediaShowcase: {
+                            ...showcaseDefaults,
+                            ...(prev.hero.mediaShowcase || {}),
+                            posterImage: nextUrl,
+                          },
+                        },
+                      }));
+                    }
+                  }}
                 />
 
-                <div className="absolute inset-0 bg-gradient-to-t from-black/45 via-transparent to-black/15 pointer-events-none" />
                 <div className="absolute inset-0 ring-1 ring-inset ring-white/10 rounded-3xl pointer-events-none" />
               </div>
 
-              {/* Caption bar sits cleanly outside the media frame so docked video controls are never blocked */}
+              {/* Caption bar sits cleanly outside the media frame so video controls stay unobstructed */}
               <div className="mt-3 px-4 py-3 rounded-2xl bg-zinc-950/90 border border-white/10 flex items-center justify-between gap-3">
                 <div className="flex items-center gap-2 min-w-0">
                   <span className="w-2 h-2 rounded-full bg-ice-blue animate-pulse shrink-0" />

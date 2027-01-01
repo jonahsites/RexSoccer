@@ -8,7 +8,8 @@ import { SiteContentProvider, useSiteContent } from './contexts/SiteContentConte
 // Builder & Site Components
 import { Navbar } from './components/builder/Navbar';
 import { Hero } from './components/builder/Hero';
-import { HeroFrameworkFlow } from './components/builder/HeroFrameworkFlow';
+import { TrainingMediaSection } from './components/builder/TrainingMediaSection';
+import { FrameworkSection } from './components/builder/FrameworkSection';
 import { PricingSection } from './components/builder/PricingSection';
 import { LocationsSection } from './components/builder/LocationsSection';
 import { PolicySection } from './components/builder/PolicySection';
@@ -89,7 +90,8 @@ const SiteShell: React.FC<{
             exit={{ opacity: 0 }}
           >
             <Hero />
-            <HeroFrameworkFlow />
+            <TrainingMediaSection />
+            <FrameworkSection backgroundColor="bg-black" />
             <LogoCarousel />
             <ProcessSection backgroundColor="bg-black" />
             <PricingSection backgroundColor="bg-black" />

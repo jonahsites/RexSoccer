@@ -79,26 +79,22 @@ const SupportingPhotoCard: React.FC<SupportingPhotoCardProps> = ({
   );
 };
 
-interface TrainingMediaSectionProps {
-  videoSlotRef?: React.RefObject<HTMLDivElement | null>;
-  useTravelingVideo?: boolean;
-}
-
-export const TrainingMediaSection: React.FC<TrainingMediaSectionProps> = ({
-  videoSlotRef,
-  useTravelingVideo = false,
-}) => {
+export const TrainingMediaSection: React.FC = () => {
   const { siteConfig, updateDraftContent } = useSiteContent();
   const shouldReduceMotion = useReducedMotion();
   const sectionRef = useRef<HTMLElement>(null);
-  const videoRef = useRef<HTMLVideoElement>(null);
   const [hasRevealed, setHasRevealed] = useState<boolean>(Boolean(shouldReduceMotion));
+  const [centerImgError, setCenterImgError] = useState(false);
 
   const defaults = DEFAULT_SITE_CONTENT.hero.mediaShowcase!;
   const showcase = {
     ...defaults,
     ...(siteConfig.content.hero.mediaShowcase || {}),
   };
+
+  // Center slot now displays the featured action image swapped from FrameworkSection
+  const centerImage =
+    siteConfig.content.framework.imageUrl || DEFAULT_SITE_CONTENT.framework.imageUrl || '';
 
   // Reveal once when entering view (with mount/scroll fallback so it never stays hidden in iframes)
   useEffect(() => {
@@ -145,7 +141,6 @@ export const TrainingMediaSection: React.FC<TrainingMediaSectionProps> = ({
     };
     window.addEventListener('scroll', onScroll, { passive: true });
 
-    // Safety fallback so content can never remain stuck invisible
     const fallbackTimer = window.setTimeout(reveal, 1200);
 
     return () => {
@@ -154,20 +149,6 @@ export const TrainingMediaSection: React.FC<TrainingMediaSectionProps> = ({
       window.clearTimeout(fallbackTimer);
     };
   }, [shouldReduceMotion]);
-
-  // Trigger muted inline playback once revealed (respecting reduced-motion preferences)
-  useEffect(() => {
-    if (useTravelingVideo) return;
-    const video = videoRef.current;
-    if (!video || !hasRevealed || shouldReduceMotion) return;
-    video.muted = true;
-    const playPromise = video.play();
-    if (playPromise && typeof playPromise.catch === 'function') {
-      playPromise.catch(() => {
-        // Browser may block autoplay; poster frame and native play controls remain visible
-      });
-    }
-  }, [useTravelingVideo, hasRevealed, shouldReduceMotion, showcase.videoUrl]);
 
   const updateShowcase = (patch: Partial<typeof showcase>) => {
     updateDraftContent((prev) => ({
@@ -197,7 +178,7 @@ export const TrainingMediaSection: React.FC<TrainingMediaSectionProps> = ({
       className="relative w-full bg-black pt-2 sm:pt-4 pb-16 sm:pb-20 md:pb-24 px-5 sm:px-8 overflow-x-clip"
     >
       <div className="max-w-7xl mx-auto">
-        {/* Mobile order: video first, then supporting photo cards. Desktop: left photo | prominent center video | right photo */}
+        {/* Mobile order: center featured photo first, then supporting photo cards. Desktop: left photo | prominent center photo | right photo */}
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-[1fr_1.35fr_1fr] gap-5 sm:gap-6 items-stretch">
           {/* Left supporting photo */}
           <div
@@ -214,54 +195,43 @@ export const TrainingMediaSection: React.FC<TrainingMediaSectionProps> = ({
             />
           </div>
 
-          {/* Prominent central training video slot — on desktop, HeroFrameworkFlow glides the video out of this dock into FrameworkSection */}
-          <div
-            className={`order-1 md:col-span-2 lg:col-span-1 lg:order-2 ${
-              useTravelingVideo ? 'opacity-100 translate-y-0' : revealMotionClass
-            }`}
-          >
-            <div
-              ref={videoSlotRef}
-              className={`relative w-full aspect-[4/5] sm:aspect-[4/5] md:max-w-md md:mx-auto lg:max-w-none lg:mx-0 lg:aspect-auto lg:h-[540px] xl:h-[580px] rounded-2xl sm:rounded-3xl overflow-hidden ${
-                useTravelingVideo
-                  ? 'bg-zinc-950/60 border border-dashed border-white/10'
-                  : 'bg-zinc-950 border border-white/15 shadow-[0_24px_60px_rgba(0,0,0,0.85)]'
-              }`}
-            >
-              {!useTravelingVideo && (
-                <>
-                  <video
-                    ref={videoRef}
-                    src={showcase.videoUrl}
-                    poster={showcase.posterImage || '/framework_training_poster.jpg'}
-                    aria-label={showcase.videoAlt || 'REX Soccer training video'}
-                    autoPlay={!shouldReduceMotion}
-                    muted
-                    loop
-                    playsInline
-                    controls
-                    preload="auto"
-                    className="w-full h-full object-cover object-center bg-zinc-950"
-                  />
-
-                  <EditableMediaOverlay
-                    src={showcase.posterImage || '/framework_training_poster.jpg'}
-                    allowVideo
-                    mediaType="video"
-                    videoUrl={showcase.videoUrl}
-                    label="Showcase Video"
-                    positionClass="top-3 right-3"
-                    onSave={(nextUrl) => updateShowcase({ posterImage: nextUrl })}
-                    onSaveMedia={(nextType, nextUrl) => {
-                      if (nextType === 'video') {
-                        updateShowcase({ videoUrl: nextUrl });
-                      } else {
-                        updateShowcase({ posterImage: nextUrl });
-                      }
-                    }}
-                  />
-                </>
+          {/* Center featured photo */}
+          <div className={`order-1 md:col-span-2 lg:col-span-1 lg:order-2 ${revealMotionClass}`}>
+            <div className="relative w-full aspect-[4/5] sm:aspect-[4/5] md:max-w-md md:mx-auto lg:max-w-none lg:mx-0 lg:aspect-auto lg:h-[540px] xl:h-[580px] rounded-2xl sm:rounded-3xl overflow-hidden bg-zinc-950 border border-white/15 shadow-[0_24px_60px_rgba(0,0,0,0.85)] group">
+              {!centerImgError && centerImage ? (
+                <img
+                  src={centerImage}
+                  alt="REX Soccer in-person pressure training"
+                  onError={() => setCenterImgError(true)}
+                  className="w-full h-full object-cover object-[50%_25%] transition-transform duration-700 ease-out group-hover:scale-[1.03]"
+                  referrerPolicy="no-referrer"
+                />
+              ) : (
+                <div
+                  aria-hidden="true"
+                  className="absolute inset-0 bg-gradient-to-br from-zinc-900 via-zinc-950 to-black flex items-center justify-center p-6"
+                >
+                  <div className="w-24 h-24 rounded-full border border-white/10" />
+                </div>
               )}
+
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/35 via-transparent to-black/10"
+              />
+
+              <EditableMediaOverlay
+                src={centerImage}
+                label="Center Showcase Photo"
+                positionClass="top-3 right-3"
+                onSave={(nextUrl) => {
+                  setCenterImgError(false);
+                  updateDraftContent((prev) => ({
+                    ...prev,
+                    framework: { ...prev.framework, imageUrl: nextUrl },
+                  }));
+                }}
+              />
             </div>
           </div>
 
