@@ -8,8 +8,7 @@ import { SiteContentProvider, useSiteContent } from './contexts/SiteContentConte
 // Builder & Site Components
 import { Navbar } from './components/builder/Navbar';
 import { Hero } from './components/builder/Hero';
-import { TrainingMediaSection } from './components/builder/TrainingMediaSection';
-import { FrameworkSection } from './components/builder/FrameworkSection';
+import { HeroFrameworkFlow } from './components/builder/HeroFrameworkFlow';
 import { PricingSection } from './components/builder/PricingSection';
 import { LocationsSection } from './components/builder/LocationsSection';
 import { PolicySection } from './components/builder/PolicySection';
@@ -20,7 +19,6 @@ import { AboutPage } from './components/builder/AboutPage';
 import { TeamPage } from './components/builder/TeamPage';
 import { VisionPage } from './components/builder/VisionPage';
 import { MerchPage } from './components/builder/MerchPage';
-import { CampsPage } from './components/builder/CampsPage';
 
 // Console & Custom Templates
 import { CustomTemplatePage } from './components/console/CustomTemplatePage';
@@ -62,13 +60,13 @@ const SiteShell: React.FC<{
   // Ensure removed/hidden built-in pages redirect cleanly to Home
   const effectivePage = (() => {
     if (
-      ['about', 'vision', 'team', 'camps', 'merch'].includes(currentPage) &&
+      ['about', 'vision', 'team', 'merch'].includes(currentPage) &&
       siteConfig.hiddenPages.includes(currentPage as BuiltInPageId)
     ) {
       return 'home';
     }
     if (
-      !['home', 'about', 'vision', 'team', 'camps', 'merch'].includes(currentPage) &&
+      !['home', 'about', 'vision', 'team', 'merch'].includes(currentPage) &&
       !siteConfig.customPages.some((cp) => cp.id === currentPage)
     ) {
       return 'home';
@@ -91,9 +89,8 @@ const SiteShell: React.FC<{
             exit={{ opacity: 0 }}
           >
             <Hero />
-            <TrainingMediaSection />
+            <HeroFrameworkFlow />
             <LogoCarousel />
-            <FrameworkSection backgroundColor="bg-black" />
             <ProcessSection backgroundColor="bg-black" />
             <PricingSection backgroundColor="bg-black" />
             <LocationsSection backgroundColor="bg-black" />
@@ -143,17 +140,6 @@ const SiteShell: React.FC<{
             exit={{ opacity: 0 }}
           >
             <MerchPage onBack={() => setCurrentPage('home')} backgroundColor="bg-black" />
-          </motion.div>
-        )}
-
-        {effectivePage === 'camps' && (
-          <motion.div
-            key="camps"
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-          >
-            <CampsPage onBack={() => setCurrentPage('home')} backgroundColor="bg-black" />
           </motion.div>
         )}
 

@@ -57,6 +57,12 @@ function mergeContentWithDefaults(loaded?: Partial<SiteContent> | null): SiteCon
           loaded.hero.mediaShowcase.videoUrl !== '/framework_training.mp4'
             ? loaded.hero.mediaShowcase.posterImage
             : DEFAULT_SITE_CONTENT.hero.mediaShowcase!.posterImage,
+        rightImage:
+          !loaded.hero?.mediaShowcase?.rightImage ||
+          loaded.hero.mediaShowcase.rightImage ===
+            'https://lh3.googleusercontent.com/d/14IUgfSeBycgOC2gys21SPMFOV6fUzaTC'
+            ? DEFAULT_SITE_CONTENT.hero.mediaShowcase!.rightImage
+            : loaded.hero.mediaShowcase.rightImage,
       },
     },
     logoCarousel: {
@@ -69,6 +75,12 @@ function mergeContentWithDefaults(loaded?: Partial<SiteContent> | null): SiteCon
     framework: {
       ...DEFAULT_SITE_CONTENT.framework,
       ...(loaded.framework || {}),
+      imageUrl:
+        !loaded.framework?.imageUrl ||
+        loaded.framework.imageUrl ===
+          'https://lh3.googleusercontent.com/d/12DZSzJvEIHWLiaFVy76PR-nx2S35kGom'
+          ? DEFAULT_SITE_CONTENT.framework.imageUrl
+          : loaded.framework.imageUrl,
       features: Array.isArray(loaded.framework?.features) && loaded.framework.features.length
         ? loaded.framework.features
         : DEFAULT_SITE_CONTENT.framework.features,

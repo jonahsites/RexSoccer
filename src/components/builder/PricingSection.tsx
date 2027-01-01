@@ -1,23 +1,42 @@
 import React, { useState } from 'react';
 import { Builder } from '@builder.io/react';
-import { X, ExternalLink, ChevronRight, Link2 } from 'lucide-react';
+import { X, ChevronRight, CheckCircle2, Loader2, MapPin, Calendar, Clock } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
+import { collection, addDoc, serverTimestamp } from 'firebase/firestore';
+import { db } from '../../firebase';
 import { SectionReveal } from './common';
 import { useSiteContent } from '../../contexts/SiteContentContext';
 import { EditableText } from '../console/Editable';
-import { PricingCategoryContent } from '../../types/siteContent';
+import { PricingCardItem, PricingCategoryContent } from '../../types/siteContent';
+
+const TIME_WINDOWS = [
+  'Morning (8:00 AM – 11:30 AM)',
+  'Midday (12:00 PM – 3:00 PM)',
+  'Afternoon (3:30 PM – 6:00 PM)',
+  'Evening (6:00 PM – 8:30 PM)',
+];
 
 export const PricingSection = ({ backgroundColor = "bg-black" }: { backgroundColor?: string; key?: React.Key }) => {
   const [activeTab, setActiveTab] = useState<'private' | 'duo' | 'trio' | 'group'>('private');
-  const [showCalendar, setShowCalendar] = useState(false);
+  const [showBookingModal, setShowBookingModal] = useState(false);
+  const [selectedPackageLabel, setSelectedPackageLabel] = useState('');
 
-  const { siteConfig, updateDraftContent, canEdit, openTextEditor } = useSiteContent();
+  // Booking request form state
+  const [playerName, setPlayerName] = useState('');
+  const [email, setEmail] = useState('');
+  const [phone, setPhone] = useState('');
+  const [preferredLocation, setPreferredLocation] = useState('');
+  const [preferredDate, setPreferredDate] = useState('');
+  const [preferredTime, setPreferredTime] = useState(TIME_WINDOWS[2]);
+  const [notes, setNotes] = useState('');
+  const [submitting, setSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState<string | null>(null);
+  const [submitted, setSubmitted] = useState(false);
+
+  const { siteConfig, updateDraftContent, canEdit } = useSiteContent();
   const pricing = siteConfig.content.pricing;
-
-  const handleBook = () => {
-    if (canEdit) return;
-    setShowCalendar(true);
-  };
+  const locations = siteConfig.content.locations.items;
+  const footer = siteConfig.content.footer;
 
   const tabKeyMap: Record<'private' | 'duo' | 'trio' | 'group', 'privateTab' | 'duoTab' | 'trioTab' | 'groupTab'> = {
     private: 'privateTab',
@@ -28,6 +47,75 @@ export const PricingSection = ({ backgroundColor = "bg-black" }: { backgroundCol
 
   const currentTabKey = tabKeyMap[activeTab];
   const currentTab: PricingCategoryContent = pricing[currentTabKey];
+
+  const allPackages = (['private', 'duo', 'trio', 'group'] as const).flatMap((tabId) => {
+    const tab = pricing[tabKeyMap[tabId]];
+    return tab.cards.map((c) => ({
+      id: c.id,
+      summary: `${tab.title.replace(' TRAINING', '')} — ${c.label} (${c.price})`,
+    }));
+  });
+
+  const handleBook = (card: PricingCardItem) => {
+    if (canEdit) return;
+    const summary = `${currentTab.title.replace(' TRAINING', '')} — ${card.label} (${card.price})`;
+    setSelectedPackageLabel(summary);
+    setPreferredLocation(locations[0]?.city || locations[0]?.address || 'Port St. Lucie, FL');
+    setSubmitError(null);
+    setSubmitted(false);
+    setShowBookingModal(true);
+  };
+
+  const handleSubmitBooking = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSubmitError(null);
+
+    const cleanedName = playerName.trim();
+    const cleanedEmail = email.trim();
+    if (!cleanedName || cleanedName.length > 100) {
+      setSubmitError('Please enter a valid player or parent name.');
+      return;
+    }
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(cleanedEmail)) {
+      setSubmitError('Please enter a valid email address.');
+      return;
+    }
+    if (!preferredDate) {
+      setSubmitError('Please choose a preferred training date.');
+      return;
+    }
+
+    const messageLines = [
+      `Session Request: ${selectedPackageLabel}`,
+      `Preferred Location: ${preferredLocation}`,
+      `Preferred Date: ${preferredDate}`,
+      `Preferred Time: ${preferredTime}`,
+      phone.trim() ? `Phone: ${phone.trim()}` : null,
+      notes.trim() ? `Notes: ${notes.trim()}` : null,
+    ].filter(Boolean);
+
+    setSubmitting(true);
+    try {
+      await addDoc(collection(db, 'contact_messages'), {
+        name: cleanedName,
+        email: cleanedEmail,
+        message: messageLines.join('\n').slice(0, 5000),
+        createdAt: serverTimestamp(),
+      });
+      setSubmitted(true);
+      setPlayerName('');
+      setEmail('');
+      setPhone('');
+      setPreferredDate('');
+      setNotes('');
+    } catch {
+      setSubmitError(
+        `We couldn't submit your request right now. Please call ${footer.phoneNumber} or email ${footer.email}.`
+      );
+    } finally {
+      setSubmitting(false);
+    }
+  };
 
   const updateCurrentTab = (updater: (prev: PricingCategoryContent) => PricingCategoryContent) => {
     updateDraftContent((prev) => ({
@@ -45,6 +133,8 @@ export const PricingSection = ({ backgroundColor = "bg-black" }: { backgroundCol
       cards: tab.cards.map((c) => (c.id === cardId ? { ...c, [field]: value } : c)),
     }));
   };
+
+  const todayIso = new Date().toISOString().split('T')[0];
 
   return (
     <section id="pricing" className={`relative py-32 px-6 ${backgroundColor} overflow-hidden`}>
@@ -71,7 +161,7 @@ export const PricingSection = ({ backgroundColor = "bg-black" }: { backgroundCol
               <button
                 key={tabId}
                 onClick={() => setActiveTab(tabId)}
-                className={`px-6 py-2.5 rounded-full text-xs font-black uppercase tracking-widest transition-all duration-300 ${
+                className={`px-6 py-2.5 rounded-full text-xs font-black uppercase tracking-widest transition-all duration-300 cursor-pointer ${
                   activeTab === tabId
                     ? 'bg-white text-black shadow-lg shadow-white/10 scale-105'
                     : 'bg-zinc-900/90 text-white/50 border border-white/5 hover:text-white hover:border-white/20'
@@ -81,29 +171,6 @@ export const PricingSection = ({ backgroundColor = "bg-black" }: { backgroundCol
               </button>
             ))}
           </div>
-
-          {canEdit && (
-            <div className="mb-6">
-              <button
-                type="button"
-                onClick={() =>
-                  openTextEditor({
-                    label: 'Square Booking URL',
-                    value: pricing.bookingUrl,
-                    hint: 'URL opened when users click BOOK NOW.',
-                    onSave: (val) =>
-                      updateDraftContent((prev) => ({
-                        ...prev,
-                        pricing: { ...prev.pricing, bookingUrl: val },
-                      })),
-                  })
-                }
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/5 hover:bg-ice-blue hover:text-black text-ice-blue border border-ice-blue/30 text-[10px] font-black uppercase tracking-widest transition-colors"
-              >
-                <Link2 className="w-3.5 h-3.5" /> Edit Booking URL
-              </button>
-            </div>
-          )}
 
           {/* Dynamic Headline & Subtitle */}
           <motion.div
@@ -185,11 +252,12 @@ export const PricingSection = ({ backgroundColor = "bg-black" }: { backgroundCol
                   />
                 </div>
                 <button
-                  onClick={handleBook}
+                  type="button"
+                  onClick={() => handleBook(card)}
                   className={
                     isDark
-                      ? 'w-full py-4 px-6 rounded-full font-black text-xs uppercase tracking-widest bg-ice-blue text-black hover:bg-white hover:text-black transition-all duration-300 flex items-center justify-center gap-1.5 shadow-[0_0_20px_rgba(125,211,252,0.45)] hover:shadow-[0_0_28px_rgba(125,211,252,0.7)] group'
-                      : 'w-full py-4 px-6 rounded-full font-black text-xs uppercase tracking-widest bg-ice-blue text-black hover:bg-black hover:text-white transition-all duration-300 flex items-center justify-center gap-1.5 shadow-md group'
+                      ? 'w-full py-4 px-6 rounded-full font-black text-xs uppercase tracking-widest bg-ice-blue text-black hover:bg-white hover:text-black transition-all duration-300 flex items-center justify-center gap-1.5 shadow-[0_0_20px_rgba(125,211,252,0.45)] hover:shadow-[0_0_28px_rgba(125,211,252,0.7)] group cursor-pointer'
+                      : 'w-full py-4 px-6 rounded-full font-black text-xs uppercase tracking-widest bg-ice-blue text-black hover:bg-black hover:text-white transition-all duration-300 flex items-center justify-center gap-1.5 shadow-md group cursor-pointer'
                   }
                 >
                   <EditableText
@@ -206,53 +274,237 @@ export const PricingSection = ({ backgroundColor = "bg-black" }: { backgroundCol
 
       </div>
 
-      {/* Booking Modal */}
+      {/* Native REX Soccer Booking Modal (no Square branding or iframe) */}
       <AnimatePresence>
-        {showCalendar && (
-          <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 md:p-10">
+        {showBookingModal && (
+          <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 sm:p-6">
             <motion.div
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
-              onClick={() => setShowCalendar(false)}
+              onClick={() => setShowBookingModal(false)}
               className="absolute inset-0 bg-black/90 backdrop-blur-md cursor-pointer"
             />
             <motion.div
-              initial={{ opacity: 0, scale: 0.9, y: 20 }}
+              initial={{ opacity: 0, scale: 0.96, y: 16 }}
               animate={{ opacity: 1, scale: 1, y: 0 }}
-              exit={{ opacity: 0, scale: 0.9, y: 20 }}
-              className="relative w-full max-w-5xl h-full max-h-[90vh] bg-zinc-900 rounded-[2.5rem] overflow-hidden shadow-2xl flex flex-col border border-white/5"
+              exit={{ opacity: 0, scale: 0.96, y: 16 }}
+              transition={{ duration: 0.22 }}
+              className="relative w-full max-w-2xl max-h-[92vh] bg-zinc-950 rounded-3xl overflow-hidden shadow-2xl flex flex-col border border-white/15"
             >
-              <div className="p-6 border-b border-white/5 flex justify-between items-center bg-zinc-900">
-                <h3 className="text-xl font-black uppercase tracking-tight text-white">Book Your Session</h3>
-                <div className="flex items-center gap-3">
-                  <a
-                    href={pricing.bookingUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="p-2 hover:bg-white/10 text-white/70 hover:text-white rounded-full transition-colors flex items-center gap-2 text-xs font-bold"
-                    title="Open Square in new tab"
-                  >
-                    <ExternalLink className="w-5 h-5" />
-                  </a>
-                  <button
-                    onClick={() => setShowCalendar(false)}
-                    className="p-2 hover:bg-white/5 rounded-full transition-colors text-white"
-                  >
-                    <X className="w-6 h-6" />
-                  </button>
+              {/* Modal Header */}
+              <div className="px-6 py-5 border-b border-white/10 flex justify-between items-center bg-zinc-950">
+                <div>
+                  <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-ice-blue">
+                    REX Soccer Training
+                  </p>
+                  <h3 className="text-xl sm:text-2xl font-black uppercase tracking-tight text-white">
+                    Book Your Session
+                  </h3>
                 </div>
+                <button
+                  type="button"
+                  onClick={() => setShowBookingModal(false)}
+                  aria-label="Close booking form"
+                  className="p-2 hover:bg-white/10 rounded-full transition-colors text-white/70 hover:text-white cursor-pointer"
+                >
+                  <X className="w-6 h-6" />
+                </button>
               </div>
-              <div className="flex-grow w-full h-full bg-white">
-                <iframe
-                  src={pricing.bookingUrl}
-                  className="w-full h-full border-none"
-                  title="Square Appointment Booking"
-                />
+
+              {/* Modal Body */}
+              <div className="overflow-y-auto p-6 sm:p-7">
+                {submitted ? (
+                  <div className="py-10 text-center space-y-5">
+                    <div className="w-14 h-14 mx-auto rounded-full bg-ice-blue/15 border border-ice-blue/40 flex items-center justify-center">
+                      <CheckCircle2 className="w-7 h-7 text-ice-blue" />
+                    </div>
+                    <div className="space-y-2">
+                      <h4 className="text-2xl font-black uppercase tracking-tight text-white">
+                        Request Received
+                      </h4>
+                      <p className="text-sm text-white/65 max-w-md mx-auto leading-relaxed">
+                        Thanks for booking with REX Soccer Training. Our coaching team will confirm your session slot by email or phone shortly.
+                      </p>
+                    </div>
+                    <div className="pt-2 flex flex-col sm:flex-row items-center justify-center gap-3 text-xs text-white/60">
+                      <a href={`tel:${footer.phoneNumber.replace(/[^0-9+]/g, '')}`} className="hover:text-ice-blue underline underline-offset-4">
+                        {footer.phoneNumber}
+                      </a>
+                      <span aria-hidden="true" className="hidden sm:inline text-white/25">·</span>
+                      <a href={`mailto:${footer.email}`} className="hover:text-ice-blue underline underline-offset-4">
+                        {footer.email}
+                      </a>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setShowBookingModal(false)}
+                      className="mt-4 px-8 py-3 rounded-xl bg-white text-black hover:bg-ice-blue font-bold uppercase tracking-widest text-xs transition-colors cursor-pointer"
+                    >
+                      Done
+                    </button>
+                  </div>
+                ) : (
+                  <form onSubmit={handleSubmitBooking} className="space-y-5">
+                    {/* Package Select */}
+                    <div className="space-y-1.5">
+                      <label htmlFor="booking-package" className="block text-[11px] font-bold uppercase tracking-[0.18em] text-white/60">
+                        Training Package
+                      </label>
+                      <select
+                        id="booking-package"
+                        value={selectedPackageLabel}
+                        onChange={(e) => setSelectedPackageLabel(e.target.value)}
+                        className="w-full rounded-xl bg-zinc-900 border border-white/15 focus:border-ice-blue px-4 py-3 text-sm text-white outline-none"
+                      >
+                        {allPackages.map((pkg) => (
+                          <option key={pkg.id} value={pkg.summary}>
+                            {pkg.summary}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+
+                    {/* Location */}
+                    <div className="space-y-1.5">
+                      <label htmlFor="booking-location" className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.18em] text-white/60">
+                        <MapPin className="w-3.5 h-3.5 text-ice-blue" /> Preferred Location
+                      </label>
+                      <select
+                        id="booking-location"
+                        value={preferredLocation}
+                        onChange={(e) => setPreferredLocation(e.target.value)}
+                        className="w-full rounded-xl bg-zinc-900 border border-white/15 focus:border-ice-blue px-4 py-3 text-sm text-white outline-none"
+                      >
+                        {locations.map((loc) => (
+                          <option key={loc.id} value={loc.city}>
+                            {loc.address} — {loc.city}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+
+                    {/* Date & Time */}
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                      <div className="space-y-1.5">
+                        <label htmlFor="booking-date" className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.18em] text-white/60">
+                          <Calendar className="w-3.5 h-3.5 text-ice-blue" /> Preferred Date
+                        </label>
+                        <input
+                          id="booking-date"
+                          type="date"
+                          min={todayIso}
+                          required
+                          value={preferredDate}
+                          onChange={(e) => setPreferredDate(e.target.value)}
+                          className="w-full rounded-xl bg-zinc-900 border border-white/15 focus:border-ice-blue px-4 py-3 text-sm text-white outline-none"
+                        />
+                      </div>
+
+                      <div className="space-y-1.5">
+                        <label htmlFor="booking-time" className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.18em] text-white/60">
+                          <Clock className="w-3.5 h-3.5 text-ice-blue" /> Time Window
+                        </label>
+                        <select
+                          id="booking-time"
+                          value={preferredTime}
+                          onChange={(e) => setPreferredTime(e.target.value)}
+                          className="w-full rounded-xl bg-zinc-900 border border-white/15 focus:border-ice-blue px-4 py-3 text-sm text-white outline-none"
+                        >
+                          {TIME_WINDOWS.map((slot) => (
+                            <option key={slot} value={slot}>
+                              {slot}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                    </div>
+
+                    {/* Contact info */}
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                      <div className="space-y-1.5">
+                        <label htmlFor="booking-name" className="block text-[11px] font-bold uppercase tracking-[0.18em] text-white/60">
+                          Player / Parent Name
+                        </label>
+                        <input
+                          id="booking-name"
+                          type="text"
+                          required
+                          maxLength={100}
+                          placeholder="Full name"
+                          value={playerName}
+                          onChange={(e) => setPlayerName(e.target.value)}
+                          className="w-full rounded-xl bg-zinc-900 border border-white/15 focus:border-ice-blue px-4 py-3 text-sm text-white placeholder:text-white/30 outline-none"
+                        />
+                      </div>
+
+                      <div className="space-y-1.5">
+                        <label htmlFor="booking-email" className="block text-[11px] font-bold uppercase tracking-[0.18em] text-white/60">
+                          Email Address
+                        </label>
+                        <input
+                          id="booking-email"
+                          type="email"
+                          required
+                          maxLength={256}
+                          placeholder="you@example.com"
+                          value={email}
+                          onChange={(e) => setEmail(e.target.value)}
+                          className="w-full rounded-xl bg-zinc-900 border border-white/15 focus:border-ice-blue px-4 py-3 text-sm text-white placeholder:text-white/30 outline-none"
+                        />
+                      </div>
+                    </div>
+
+                    <div className="space-y-1.5">
+                      <label htmlFor="booking-phone" className="block text-[11px] font-bold uppercase tracking-[0.18em] text-white/60">
+                        Phone Number <span className="text-white/35 normal-case font-normal">(optional)</span>
+                      </label>
+                      <input
+                        id="booking-phone"
+                        type="tel"
+                        maxLength={32}
+                        placeholder="(772) 555-0199"
+                        value={phone}
+                        onChange={(e) => setPhone(e.target.value)}
+                        className="w-full rounded-xl bg-zinc-900 border border-white/15 focus:border-ice-blue px-4 py-3 text-sm text-white placeholder:text-white/30 outline-none"
+                      />
+                    </div>
+
+                    <div className="space-y-1.5">
+                      <label htmlFor="booking-notes" className="block text-[11px] font-bold uppercase tracking-[0.18em] text-white/60">
+                        Player Age / Goals <span className="text-white/35 normal-case font-normal">(optional)</span>
+                      </label>
+                      <textarea
+                        id="booking-notes"
+                        rows={3}
+                        maxLength={1000}
+                        placeholder="Share age group, position, or any scheduling notes."
+                        value={notes}
+                        onChange={(e) => setNotes(e.target.value)}
+                        className="w-full rounded-xl bg-zinc-900 border border-white/15 focus:border-ice-blue px-4 py-3 text-sm text-white placeholder:text-white/30 outline-none resize-none"
+                      />
+                    </div>
+
+                    {submitError && (
+                      <p className="text-xs text-red-400 font-medium">{submitError}</p>
+                    )}
+
+                    <button
+                      type="submit"
+                      disabled={submitting}
+                      className="w-full min-h-[48px] py-3.5 px-6 rounded-xl bg-ice-blue hover:bg-white disabled:opacity-60 text-black font-black uppercase tracking-[0.16em] text-xs inline-flex items-center justify-center gap-2 transition-colors cursor-pointer"
+                    >
+                      {submitting && <Loader2 className="w-4 h-4 animate-spin" />}
+                      {submitting ? 'Sending Request...' : 'Request Training Slot'}
+                    </button>
+                  </form>
+                )}
               </div>
-              <div className="p-4 bg-zinc-900 border-t border-white/5 text-center">
-                <p className="text-[10px] font-black uppercase tracking-widest text-white/30">
-                  Secure booking via Square Appointments
+
+              {/* Clean REX-only footer */}
+              <div className="px-6 py-4 bg-zinc-950 border-t border-white/10 text-center">
+                <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-white/40">
+                  Direct booking with REX Soccer Training
                 </p>
               </div>
             </motion.div>

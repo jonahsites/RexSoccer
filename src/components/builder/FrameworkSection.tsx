@@ -5,7 +5,18 @@ import { SectionReveal } from './SectionReveal';
 import { useSiteContent } from '../../contexts/SiteContentContext';
 import { EditableMediaOverlay, EditableText } from '../console/Editable';
 
-export const FrameworkSection = ({ backgroundColor = "bg-black" }: { backgroundColor?: string; key?: React.Key }) => {
+interface FrameworkSectionProps {
+  backgroundColor?: string;
+  mediaSlotRef?: React.RefObject<HTMLDivElement | null>;
+  useTravelingVideo?: boolean;
+  key?: React.Key;
+}
+
+export const FrameworkSection = ({
+  backgroundColor = "bg-black",
+  mediaSlotRef,
+  useTravelingVideo = false,
+}: FrameworkSectionProps) => {
   const { siteConfig, updateDraftContent, canEdit } = useSiteContent();
   const fw = siteConfig.content.framework;
 
@@ -127,8 +138,11 @@ export const FrameworkSection = ({ backgroundColor = "bg-black" }: { backgroundC
 
           {/* Center Column */}
           <div className="lg:col-span-4 flex justify-center order-first lg:order-none">
-            <SectionReveal yOffset={40} className="w-full max-w-[420px]">
-              <div className="relative aspect-[3/4] w-full rounded-3xl overflow-hidden bg-zinc-950 border border-white/10 shadow-[0_25px_60px_rgba(0,0,0,0.9)] group">
+            <div className="w-full max-w-[420px]">
+              <div
+                ref={mediaSlotRef}
+                className="relative aspect-[3/4] w-full rounded-3xl overflow-hidden bg-zinc-950 border border-white/10 shadow-[0_25px_60px_rgba(0,0,0,0.9)] group"
+              >
                 {(() => {
                   const heroShowcaseVideo =
                     siteConfig.content.hero.mediaShowcase?.videoUrl || '/framework_training.mp4';
@@ -137,14 +151,15 @@ export const FrameworkSection = ({ backgroundColor = "bg-black" }: { backgroundC
                     fw.mediaType === 'video' && activeVideoUrl === heroShowcaseVideo;
                   const shouldRenderImage =
                     (fw.mediaType === 'image' && Boolean(fw.imageUrl)) ||
-                    (isDuplicatedHeroVideo && Boolean(fw.imageUrl));
+                    (isDuplicatedHeroVideo && Boolean(fw.imageUrl)) ||
+                    (useTravelingVideo && Boolean(fw.imageUrl));
 
                   if (shouldRenderImage) {
                     return (
                       <img
                         src={fw.imageUrl}
                         alt="REX Soccer in-person pressure training"
-                        className="w-full h-full object-cover transition-transform duration-1000 ease-out group-hover:scale-105"
+                        className="w-full h-full object-cover object-[50%_25%] transition-transform duration-1000 ease-out group-hover:scale-105"
                         referrerPolicy="no-referrer"
                       />
                     );
@@ -157,7 +172,7 @@ export const FrameworkSection = ({ backgroundColor = "bg-black" }: { backgroundC
                       loop
                       muted
                       playsInline
-                      className="w-full h-full object-cover transition-transform duration-1000 ease-out group-hover:scale-105"
+                      className="w-full h-full object-cover object-center transition-transform duration-1000 ease-out group-hover:scale-105"
                     />
                   );
                 })()}
@@ -185,41 +200,42 @@ export const FrameworkSection = ({ backgroundColor = "bg-black" }: { backgroundC
                     }))
                   }
                 />
-                
-                <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/10 to-black/30 pointer-events-none" />
-                <div className="absolute inset-0 ring-1 ring-inset ring-white/10 rounded-3xl pointer-events-none" />
 
-                <div className="absolute bottom-5 left-5 right-5 p-3.5 rounded-2xl bg-black/70 backdrop-blur-md border border-white/10 flex items-center justify-between">
-                  <div className="flex items-center gap-2">
-                    <span className="w-2 h-2 rounded-full bg-ice-blue animate-pulse" />
-                    <EditableText
-                      as="span"
-                      label="Center Badge Left"
-                      value={fw.centerBadgeLeft}
-                      onSave={(val) =>
-                        updateDraftContent((prev) => ({
-                          ...prev,
-                          framework: { ...prev.framework, centerBadgeLeft: val },
-                        }))
-                      }
-                      className="text-[11px] font-mono tracking-widest text-white/90 uppercase font-semibold"
-                    />
-                  </div>
+                <div className="absolute inset-0 bg-gradient-to-t from-black/45 via-transparent to-black/15 pointer-events-none" />
+                <div className="absolute inset-0 ring-1 ring-inset ring-white/10 rounded-3xl pointer-events-none" />
+              </div>
+
+              {/* Caption bar sits cleanly outside the media frame so docked video controls are never blocked */}
+              <div className="mt-3 px-4 py-3 rounded-2xl bg-zinc-950/90 border border-white/10 flex items-center justify-between gap-3">
+                <div className="flex items-center gap-2 min-w-0">
+                  <span className="w-2 h-2 rounded-full bg-ice-blue animate-pulse shrink-0" />
                   <EditableText
                     as="span"
-                    label="Center Badge Right"
-                    value={fw.centerBadgeRight}
+                    label="Center Badge Left"
+                    value={fw.centerBadgeLeft}
                     onSave={(val) =>
                       updateDraftContent((prev) => ({
                         ...prev,
-                        framework: { ...prev.framework, centerBadgeRight: val },
+                        framework: { ...prev.framework, centerBadgeLeft: val },
                       }))
                     }
-                    className="text-[10px] font-mono tracking-wider text-ice-blue font-bold"
+                    className="text-[11px] font-mono tracking-widest text-white/90 uppercase font-semibold truncate"
                   />
                 </div>
+                <EditableText
+                  as="span"
+                  label="Center Badge Right"
+                  value={fw.centerBadgeRight}
+                  onSave={(val) =>
+                    updateDraftContent((prev) => ({
+                      ...prev,
+                      framework: { ...prev.framework, centerBadgeRight: val },
+                    }))
+                  }
+                  className="text-[10px] font-mono tracking-wider text-ice-blue font-bold shrink-0"
+                />
               </div>
-            </SectionReveal>
+            </div>
           </div>
 
           {/* Right Column */}

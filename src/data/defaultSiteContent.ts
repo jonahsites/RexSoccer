@@ -5,7 +5,6 @@ export const BUILT_IN_PAGES: { id: BuiltInPageId; defaultLabel: string; removabl
   { id: 'about', defaultLabel: 'About', removable: true },
   { id: 'vision', defaultLabel: 'Vision', removable: true },
   { id: 'team', defaultLabel: 'Team', removable: true },
-  { id: 'camps', defaultLabel: 'Camps', removable: true },
   { id: 'merch', defaultLabel: 'Merch', removable: true },
 ];
 
@@ -47,7 +46,7 @@ export const DEFAULT_SITE_CONTENT: SiteContent = {
       videoAlt: "REX Soccer in-person training session",
       leftImage: "https://lh3.googleusercontent.com/d/1xlS3iy294TeCPthMCVFNupTDq3Hgq1-f", // Replaceable side photo 1
       leftCaption: "Professional-Level Training.",
-      rightImage: "https://lh3.googleusercontent.com/d/14IUgfSeBycgOC2gys21SPMFOV6fUzaTC", // Replaceable side photo 2
+      rightImage: "https://lh3.googleusercontent.com/d/1qiR8rTCi2sSvJgXd0m7If4NLSEqDecIZ", // Updated collegiate/pro players photo
       rightCaption: "100+ Collegiate & Pro Players Trained.",
     },
   },
@@ -112,7 +111,7 @@ export const DEFAULT_SITE_CONTENT: SiteContent = {
     subtitle: "",
     mediaType: "image",
     videoUrl: "",
-    imageUrl: "https://lh3.googleusercontent.com/d/12DZSzJvEIHWLiaFVy76PR-nx2S35kGom",
+    imageUrl: "https://lh3.googleusercontent.com/d/1_bwSfEa0wHuS5odZ9s8J2GlYlsU9z9ZS",
     centerBadgeLeft: "IN-PERSON PRESSURE TRAINING",
     centerBadgeRight: "REX LAB",
     features: [
@@ -170,7 +169,7 @@ export const DEFAULT_SITE_CONTENT: SiteContent = {
   },
   pricing: {
     badgeText: "PRICING",
-    bookingUrl: "https://app.squareup.com/appointments/book/ibabx2iuj3new7/L1XWM8KT5DEM0/start",
+    bookingUrl: "",
     privateTab: {
       title: "PRIVATE TRAINING",
       description: "Private sessions with only one player, tailored to exactly what you need. Whether that's an elite player sharpening technique and decision-making, or a beginner building the fundamentals. All ages welcome. Book a single session or save with a package.",
@@ -486,7 +485,7 @@ export const PAGE_TEMPLATES: PageTemplateMeta[] = [
   {
     id: 'coming_soon',
     name: 'Coming Soon',
-    description: 'Clean, centered announcement matching Merch and Camps pages.',
+    description: 'Clean, centered announcement matching the Merch page.',
     createDefaultData: (pageTitle: string) => ({
       eyebrow: '',
       headline: 'Coming Soon.',
@@ -521,7 +520,7 @@ export const PAGE_TEMPLATES: PageTemplateMeta[] = [
       infoBlocks: [
         { id: 'i1', title: 'What Should Players Bring?', body: 'Players should arrive 10 minutes early with cleats/turf shoes, shin guards, water, and a focused mindset.' },
         { id: 'i2', title: 'Who Can Join?', body: 'We train youth, academy, high school, and collegiate players ready to push their technical and tactical ceiling.' },
-        { id: 'i3', title: 'Scheduling & Packages', body: 'Sessions are scheduled via Square Appointments based on facility availability in Port St. Lucie and Palm City.' },
+        { id: 'i3', title: 'Scheduling & Packages', body: 'Sessions are scheduled directly with REX Soccer based on facility availability in Port St. Lucie and Palm City.' },
       ],
     }),
   },

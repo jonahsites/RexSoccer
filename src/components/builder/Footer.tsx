@@ -24,7 +24,7 @@ export const Footer = ({ backgroundColor = "bg-black" }: { backgroundColor?: str
       { label: "Pricing", href: "#pricing", isPage: false },
       { label: "Locations", href: "#locations", isPage: false }
     );
-    (['vision', 'team', 'camps', 'merch'] as const).forEach((pid) => {
+    (['vision', 'team', 'merch'] as const).forEach((pid) => {
       if (!hiddenPages.includes(pid)) {
         items.push({
           label: pageLabels?.[pid] || BUILT_IN_PAGES.find((p) => p.id === pid)?.defaultLabel || pid,

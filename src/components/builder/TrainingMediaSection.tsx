@@ -12,6 +12,7 @@ interface SupportingPhotoCardProps {
   captionLabel: string;
   onSaveImage: (nextUrl: string) => void;
   onSaveCaption: (nextCaption: string) => void;
+  objectPositionClass?: string;
   className?: string;
 }
 
@@ -23,6 +24,7 @@ const SupportingPhotoCard: React.FC<SupportingPhotoCardProps> = ({
   captionLabel,
   onSaveImage,
   onSaveCaption,
+  objectPositionClass = 'object-center',
   className = '',
 }) => {
   const [imgError, setImgError] = useState(false);
@@ -36,7 +38,7 @@ const SupportingPhotoCard: React.FC<SupportingPhotoCardProps> = ({
           src={src}
           alt={alt}
           onError={() => setImgError(true)}
-          className="absolute inset-0 w-full h-full object-cover object-center transition-transform duration-700 ease-out group-hover:scale-[1.03]"
+          className={`absolute inset-0 w-full h-full object-cover ${objectPositionClass} transition-transform duration-700 ease-out group-hover:scale-[1.03]`}
           referrerPolicy="no-referrer"
         />
       ) : (
@@ -77,7 +79,15 @@ const SupportingPhotoCard: React.FC<SupportingPhotoCardProps> = ({
   );
 };
 
-export const TrainingMediaSection: React.FC = () => {
+interface TrainingMediaSectionProps {
+  videoSlotRef?: React.RefObject<HTMLDivElement | null>;
+  useTravelingVideo?: boolean;
+}
+
+export const TrainingMediaSection: React.FC<TrainingMediaSectionProps> = ({
+  videoSlotRef,
+  useTravelingVideo = false,
+}) => {
   const { siteConfig, updateDraftContent } = useSiteContent();
   const shouldReduceMotion = useReducedMotion();
   const sectionRef = useRef<HTMLElement>(null);
@@ -147,6 +157,7 @@ export const TrainingMediaSection: React.FC = () => {
 
   // Trigger muted inline playback once revealed (respecting reduced-motion preferences)
   useEffect(() => {
+    if (useTravelingVideo) return;
     const video = videoRef.current;
     if (!video || !hasRevealed || shouldReduceMotion) return;
     video.muted = true;
@@ -156,7 +167,7 @@ export const TrainingMediaSection: React.FC = () => {
         // Browser may block autoplay; poster frame and native play controls remain visible
       });
     }
-  }, [hasRevealed, shouldReduceMotion, showcase.videoUrl]);
+  }, [useTravelingVideo, hasRevealed, shouldReduceMotion, showcase.videoUrl]);
 
   const updateShowcase = (patch: Partial<typeof showcase>) => {
     updateDraftContent((prev) => ({
@@ -203,39 +214,54 @@ export const TrainingMediaSection: React.FC = () => {
             />
           </div>
 
-          {/* Prominent central training video — subtle one-time fade/slide reveal on scroll */}
-          <div className={`order-1 md:col-span-2 lg:col-span-1 lg:order-2 ${revealMotionClass}`}>
-            <div className="relative w-full aspect-[4/5] sm:aspect-[4/5] md:max-w-md md:mx-auto lg:max-w-none lg:mx-0 lg:aspect-auto lg:h-[540px] xl:h-[580px] rounded-2xl sm:rounded-3xl overflow-hidden bg-zinc-950 border border-white/15 shadow-[0_24px_60px_rgba(0,0,0,0.85)]">
-              <video
-                ref={videoRef}
-                src={showcase.videoUrl}
-                poster={showcase.posterImage || '/framework_training_poster.jpg'}
-                aria-label={showcase.videoAlt || 'REX Soccer training video'}
-                autoPlay={!shouldReduceMotion}
-                muted
-                loop
-                playsInline
-                controls
-                preload="auto"
-                className="w-full h-full object-cover object-center bg-zinc-950"
-              />
+          {/* Prominent central training video slot — on desktop, HeroFrameworkFlow glides the video out of this dock into FrameworkSection */}
+          <div
+            className={`order-1 md:col-span-2 lg:col-span-1 lg:order-2 ${
+              useTravelingVideo ? 'opacity-100 translate-y-0' : revealMotionClass
+            }`}
+          >
+            <div
+              ref={videoSlotRef}
+              className={`relative w-full aspect-[4/5] sm:aspect-[4/5] md:max-w-md md:mx-auto lg:max-w-none lg:mx-0 lg:aspect-auto lg:h-[540px] xl:h-[580px] rounded-2xl sm:rounded-3xl overflow-hidden ${
+                useTravelingVideo
+                  ? 'bg-zinc-950/60 border border-dashed border-white/10'
+                  : 'bg-zinc-950 border border-white/15 shadow-[0_24px_60px_rgba(0,0,0,0.85)]'
+              }`}
+            >
+              {!useTravelingVideo && (
+                <>
+                  <video
+                    ref={videoRef}
+                    src={showcase.videoUrl}
+                    poster={showcase.posterImage || '/framework_training_poster.jpg'}
+                    aria-label={showcase.videoAlt || 'REX Soccer training video'}
+                    autoPlay={!shouldReduceMotion}
+                    muted
+                    loop
+                    playsInline
+                    controls
+                    preload="auto"
+                    className="w-full h-full object-cover object-center bg-zinc-950"
+                  />
 
-              <EditableMediaOverlay
-                src={showcase.posterImage || '/framework_training_poster.jpg'}
-                allowVideo
-                mediaType="video"
-                videoUrl={showcase.videoUrl}
-                label="Showcase Video"
-                positionClass="top-3 right-3"
-                onSave={(nextUrl) => updateShowcase({ posterImage: nextUrl })}
-                onSaveMedia={(nextType, nextUrl) => {
-                  if (nextType === 'video') {
-                    updateShowcase({ videoUrl: nextUrl });
-                  } else {
-                    updateShowcase({ posterImage: nextUrl });
-                  }
-                }}
-              />
+                  <EditableMediaOverlay
+                    src={showcase.posterImage || '/framework_training_poster.jpg'}
+                    allowVideo
+                    mediaType="video"
+                    videoUrl={showcase.videoUrl}
+                    label="Showcase Video"
+                    positionClass="top-3 right-3"
+                    onSave={(nextUrl) => updateShowcase({ posterImage: nextUrl })}
+                    onSaveMedia={(nextType, nextUrl) => {
+                      if (nextType === 'video') {
+                        updateShowcase({ videoUrl: nextUrl });
+                      } else {
+                        updateShowcase({ posterImage: nextUrl });
+                      }
+                    }}
+                  />
+                </>
+              )}
             </div>
           </div>
 
@@ -249,6 +275,7 @@ export const TrainingMediaSection: React.FC = () => {
               caption={showcase.rightCaption}
               editLabel="Right Showcase Photo"
               captionLabel="Right Photo Caption"
+              objectPositionClass="object-[50%_20%]"
               onSaveImage={(nextUrl) => updateShowcase({ rightImage: nextUrl })}
               onSaveCaption={(nextCaption) => updateShowcase({ rightCaption: nextCaption })}
             />
