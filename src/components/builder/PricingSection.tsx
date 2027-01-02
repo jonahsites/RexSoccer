@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Builder } from '@builder.io/react';
-import { X, ChevronRight, CheckCircle2, Loader2, MapPin, Calendar, Clock } from 'lucide-react';
+import { X, ChevronRight, CheckCircle2, Loader2, MapPin, Calendar, Clock, FileSignature } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { collection, addDoc, serverTimestamp } from 'firebase/firestore';
 import { db } from '../../firebase';
@@ -32,6 +32,15 @@ export const PricingSection = ({ backgroundColor = "bg-black" }: { backgroundCol
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [submitted, setSubmitted] = useState(false);
+  const [bookingReceipt, setBookingReceipt] = useState<{
+    bookingRef: string;
+    email: string;
+    packageLabel: string;
+    preferredLocation: string;
+    preferredDate: string;
+    preferredTime: string;
+    emailed: boolean;
+  } | null>(null);
 
   const { siteConfig, updateDraftContent, canEdit } = useSiteContent();
   const pricing = siteConfig.content.pricing;
@@ -63,6 +72,7 @@ export const PricingSection = ({ backgroundColor = "bg-black" }: { backgroundCol
     setPreferredLocation(locations[0]?.city || locations[0]?.address || 'Port St. Lucie, FL');
     setSubmitError(null);
     setSubmitted(false);
+    setBookingReceipt(null);
     setShowBookingModal(true);
   };
 
@@ -85,7 +95,9 @@ export const PricingSection = ({ backgroundColor = "bg-black" }: { backgroundCol
       return;
     }
 
+    const bookingRef = `REX-${new Date().getFullYear()}-${Math.random().toString(36).slice(2, 6).toUpperCase()}`;
     const messageLines = [
+      `Reference: ${bookingRef}`,
       `Session Request: ${selectedPackageLabel}`,
       `Preferred Location: ${preferredLocation}`,
       `Preferred Date: ${preferredDate}`,
@@ -101,6 +113,41 @@ export const PricingSection = ({ backgroundColor = "bg-black" }: { backgroundCol
         email: cleanedEmail,
         message: messageLines.join('\n').slice(0, 5000),
         createdAt: serverTimestamp(),
+      });
+
+      let emailed = false;
+      try {
+        const emailRes = await fetch('/api/bookings/confirm-email', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            bookingRef,
+            playerName: cleanedName,
+            email: cleanedEmail,
+            packageLabel: selectedPackageLabel,
+            preferredLocation,
+            preferredDate,
+            preferredTime,
+            phone: phone.trim(),
+            notes: notes.trim(),
+          }),
+        });
+        if (emailRes.ok) {
+          const data = (await emailRes.json()) as { emailed?: boolean };
+          emailed = Boolean(data.emailed);
+        }
+      } catch {
+        emailed = false;
+      }
+
+      setBookingReceipt({
+        bookingRef,
+        email: cleanedEmail,
+        packageLabel: selectedPackageLabel,
+        preferredLocation,
+        preferredDate,
+        preferredTime,
+        emailed,
       });
       setSubmitted(true);
       setPlayerName('');
@@ -315,19 +362,65 @@ export const PricingSection = ({ backgroundColor = "bg-black" }: { backgroundCol
               {/* Modal Body */}
               <div className="overflow-y-auto p-6 sm:p-7">
                 {submitted ? (
-                  <div className="py-10 text-center space-y-5">
+                  <div className="py-6 sm:py-8 text-center space-y-5">
                     <div className="w-14 h-14 mx-auto rounded-full bg-ice-blue/15 border border-ice-blue/40 flex items-center justify-center">
                       <CheckCircle2 className="w-7 h-7 text-ice-blue" />
                     </div>
                     <div className="space-y-2">
                       <h4 className="text-2xl font-black uppercase tracking-tight text-white">
-                        Request Received
+                        Booking Confirmed
                       </h4>
                       <p className="text-sm text-white/65 max-w-md mx-auto leading-relaxed">
-                        Thanks for booking with REX Soccer Training. Our coaching team will confirm your session slot by email or phone shortly.
+                        {bookingReceipt?.emailed ? (
+                          <>
+                            Thank you for booking with REX Soccer Training! We emailed a confirmation with all your session details and the waiver link to{' '}
+                            <span className="text-white font-semibold">{bookingReceipt.email}</span>.
+                          </>
+                        ) : (
+                          <>
+                            Thank you for booking with REX Soccer Training! Your request has been received. Please sign the Participant Waiver before your first session using the button below.
+                          </>
+                        )}
                       </p>
+                      {bookingReceipt && (
+                        <p className="text-xs font-mono text-ice-blue tracking-widest uppercase pt-1">
+                          Ref: {bookingReceipt.bookingRef}
+                        </p>
+                      )}
                     </div>
-                    <div className="pt-2 flex flex-col sm:flex-row items-center justify-center gap-3 text-xs text-white/60">
+
+                    {bookingReceipt && (
+                      <div className="text-left rounded-2xl bg-black/60 border border-white/10 p-4 space-y-1.5 text-xs text-white/75 max-w-md mx-auto">
+                        <p><span className="text-white/45 font-semibold uppercase tracking-wider mr-1.5">Package:</span><span className="text-white">{bookingReceipt.packageLabel}</span></p>
+                        <p><span className="text-white/45 font-semibold uppercase tracking-wider mr-1.5">Location:</span><span className="text-white">{bookingReceipt.preferredLocation}</span></p>
+                        <p><span className="text-white/45 font-semibold uppercase tracking-wider mr-1.5">Date:</span><span className="text-white">{bookingReceipt.preferredDate}</span></p>
+                        <p><span className="text-white/45 font-semibold uppercase tracking-wider mr-1.5">Time:</span><span className="text-white">{bookingReceipt.preferredTime}</span></p>
+                      </div>
+                    )}
+
+                    <div className="flex flex-col sm:flex-row items-center justify-center gap-3 pt-1">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setShowBookingModal(false);
+                          window.dispatchEvent(new CustomEvent('navigatePath', { detail: '/contract' }));
+                          window.scrollTo({ top: 0, behavior: 'smooth' });
+                        }}
+                        className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl bg-ice-blue hover:bg-white text-black font-black uppercase tracking-widest text-xs transition-colors cursor-pointer"
+                      >
+                        <FileSignature className="w-4 h-4" />
+                        Sign Participant Waiver
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setShowBookingModal(false)}
+                        className="w-full sm:w-auto px-6 py-3 rounded-xl bg-white/10 hover:bg-white/20 text-white font-bold uppercase tracking-widest text-xs transition-colors cursor-pointer"
+                      >
+                        Done
+                      </button>
+                    </div>
+
+                    <div className="pt-1 flex flex-col sm:flex-row items-center justify-center gap-3 text-xs text-white/55">
                       <a href={`tel:${footer.phoneNumber.replace(/[^0-9+]/g, '')}`} className="hover:text-ice-blue underline underline-offset-4">
                         {footer.phoneNumber}
                       </a>
@@ -336,13 +429,6 @@ export const PricingSection = ({ backgroundColor = "bg-black" }: { backgroundCol
                         {footer.email}
                       </a>
                     </div>
-                    <button
-                      type="button"
-                      onClick={() => setShowBookingModal(false)}
-                      className="mt-4 px-8 py-3 rounded-xl bg-white text-black hover:bg-ice-blue font-bold uppercase tracking-widest text-xs transition-colors cursor-pointer"
-                    >
-                      Done
-                    </button>
                   </div>
                 ) : (
                   <form onSubmit={handleSubmitBooking} className="space-y-5">

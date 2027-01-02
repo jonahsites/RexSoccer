@@ -9,6 +9,7 @@ import {
   query,
 } from 'firebase/firestore';
 import {
+  Download,
   ExternalLink,
   FileSignature,
   Loader2,
@@ -23,6 +24,7 @@ import {
   WAIVER_PARAGRAPHS,
   WAIVER_TITLE,
 } from '../../data/waiverContent';
+import { downloadContractPdf } from '../../utils/generateContractPdf';
 
 interface SignedContractsModalProps {
   isOpen: boolean;
@@ -211,6 +213,31 @@ export const SignedContractsModal: React.FC<SignedContractsModalProps> = ({
                     <p className="text-xs text-white/50 mt-0.5">{WAIVER_TITLE}</p>
                   </div>
                   <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        downloadContractPdf({
+                          contractRef: selected.contractRef || selected.id,
+                          waiverVersion: selected.waiverVersion,
+                          participantName: `${selected.participantFirstName} ${selected.participantLastName}`,
+                          dateOfBirth: selected.dateOfBirth,
+                          isMinor: selected.isMinor,
+                          parentName: [selected.parentFirstName, selected.parentLastName]
+                            .filter(Boolean)
+                            .join(' '),
+                          parentPhone: selected.parentPhone,
+                          emergencyName: `${selected.emergencyFirstName} ${selected.emergencyLastName}`,
+                          emergencyPhone: selected.emergencyPhone,
+                          participantSignature: selected.participantSignature,
+                          parentSignature: selected.parentSignature,
+                          signingDate: selected.signingDate,
+                        })
+                      }
+                      className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-ice-blue hover:bg-white text-black text-[11px] font-black uppercase tracking-wider cursor-pointer"
+                    >
+                      <Download className="w-3.5 h-3.5" />
+                      Download PDF
+                    </button>
                     <button
                       type="button"
                       onClick={() => window.print()}

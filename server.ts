@@ -270,6 +270,86 @@ async function startServer() {
     return buf;
   };
 
+  const sendEmailMessage = async (opts: {
+    to: string;
+    subject: string;
+    text: string;
+    html: string;
+    replyTo?: string;
+    attachments?: Array<{ filename: string; content: Buffer; cid?: string; contentType?: string }>;
+  }): Promise<{ emailed: boolean; reason?: string }> => {
+    const resendKey = process.env.RESEND_API_KEY?.trim();
+    if (resendKey) {
+      try {
+        const fromAddress =
+          process.env.CONTRACT_EMAIL_FROM?.trim() || "REX Soccer Training <onboarding@resend.dev>";
+        const resendRes = await fetch("https://api.resend.com/emails", {
+          method: "POST",
+          headers: {
+            Authorization: `Bearer ${resendKey}`,
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            from: fromAddress,
+            to: [opts.to],
+            subject: opts.subject,
+            text: opts.text,
+            html: opts.html,
+            ...(opts.replyTo ? { reply_to: opts.replyTo } : {}),
+            ...(opts.attachments?.length
+              ? {
+                  attachments: opts.attachments.map((att) => ({
+                    filename: att.filename,
+                    content: att.content.toString("base64"),
+                  })),
+                }
+              : {}),
+          }),
+        });
+        if (resendRes.ok) {
+          return { emailed: true };
+        }
+        console.error("Resend API error:", resendRes.status);
+        return { emailed: false, reason: "provider_error" };
+      } catch (err) {
+        console.error("Resend delivery failed:", err);
+        return { emailed: false, reason: "provider_error" };
+      }
+    }
+
+    const smtpUser = process.env.SMTP_USER?.trim();
+    const smtpPass = process.env.SMTP_PASS?.trim();
+    if (smtpUser && smtpPass) {
+      try {
+        const smtpHost = process.env.SMTP_HOST?.trim() || "smtp.gmail.com";
+        const smtpPort = Number(process.env.SMTP_PORT || 465);
+        const transporter = nodemailer.createTransport({
+          host: smtpHost,
+          port: smtpPort,
+          secure: smtpPort === 465,
+          auth: { user: smtpUser, pass: smtpPass },
+        });
+        const fromAddress =
+          process.env.CONTRACT_EMAIL_FROM?.trim() || `"REX Soccer Training" <${smtpUser}>`;
+        await transporter.sendMail({
+          from: fromAddress,
+          to: opts.to,
+          subject: opts.subject,
+          text: opts.text,
+          html: opts.html,
+          ...(opts.replyTo ? { replyTo: opts.replyTo } : {}),
+          ...(opts.attachments?.length ? { attachments: opts.attachments } : {}),
+        });
+        return { emailed: true };
+      } catch (err) {
+        console.error("SMTP delivery failed:", err);
+        return { emailed: false, reason: "provider_error" };
+      }
+    }
+
+    return { emailed: false, reason: "email_not_configured" };
+  };
+
   app.post("/api/contracts/email", async (req, res) => {
     // Rate limit by client IP
     const ip = (req.ip || req.socket.remoteAddress || "unknown").slice(0, 64);
@@ -399,113 +479,166 @@ async function startServer() {
       </div>
     `;
 
-    // Option 1: Resend API if RESEND_API_KEY is configured
-    const resendKey = process.env.RESEND_API_KEY?.trim();
-    if (resendKey) {
-      try {
-        const fromAddress = process.env.CONTRACT_EMAIL_FROM?.trim() || "REX Soccer <onboarding@resend.dev>";
-        const attachments: Array<{ filename: string; content: string }> = [];
-        if (participantSigBuf) {
-          attachments.push({
-            filename: `participant-signature-${contractRef}.png`,
-            content: participantSigBuf.toString("base64"),
-          });
-        }
-        if (parentSigBuf) {
-          attachments.push({
-            filename: `parent-signature-${contractRef}.png`,
-            content: parentSigBuf.toString("base64"),
-          });
-        }
-
-        const resendRes = await fetch("https://api.resend.com/emails", {
-          method: "POST",
-          headers: {
-            Authorization: `Bearer ${resendKey}`,
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify({
-            from: fromAddress,
-            to: [CONTRACT_RECIPIENT],
-            subject,
-            text: textBody,
-            html: htmlBody,
-            attachments,
-          }),
-        });
-
-        if (resendRes.ok) {
-          res.json({ emailed: true });
-          return;
-        }
-        console.error("Resend API error:", resendRes.status);
-        res.json({ emailed: false, reason: "provider_error" });
-        return;
-      } catch (err) {
-        console.error("Resend delivery failed:", err);
-        res.json({ emailed: false, reason: "provider_error" });
-        return;
-      }
+    const contractAttachments: Array<{
+      filename: string;
+      content: Buffer;
+      cid: string;
+      contentType: string;
+    }> = [];
+    if (participantSigBuf) {
+      contractAttachments.push({
+        filename: `participant-signature-${contractRef}.png`,
+        content: participantSigBuf,
+        cid: "participant-signature",
+        contentType: "image/png",
+      });
+    }
+    if (parentSigBuf) {
+      contractAttachments.push({
+        filename: `parent-signature-${contractRef}.png`,
+        content: parentSigBuf,
+        cid: "parent-signature",
+        contentType: "image/png",
+      });
     }
 
-    // Option 2: SMTP (e.g., Gmail App Password) if SMTP_USER and SMTP_PASS are configured
-    const smtpUser = process.env.SMTP_USER?.trim();
-    const smtpPass = process.env.SMTP_PASS?.trim();
-    if (smtpUser && smtpPass) {
-      try {
-        const smtpHost = process.env.SMTP_HOST?.trim() || "smtp.gmail.com";
-        const smtpPort = Number(process.env.SMTP_PORT || 465);
-        const transporter = nodemailer.createTransport({
-          host: smtpHost,
-          port: smtpPort,
-          secure: smtpPort === 465,
-          auth: { user: smtpUser, pass: smtpPass },
-        });
+    const result = await sendEmailMessage({
+      to: CONTRACT_RECIPIENT,
+      subject,
+      text: textBody,
+      html: htmlBody,
+      attachments: contractAttachments,
+    });
+    res.json(result);
+  });
 
-        const attachments: Array<{
-          filename: string;
-          content: Buffer;
-          cid: string;
-          contentType: string;
-        }> = [];
-        if (participantSigBuf) {
-          attachments.push({
-            filename: `participant-signature-${contractRef}.png`,
-            content: participantSigBuf,
-            cid: "participant-signature",
-            contentType: "image/png",
-          });
-        }
-        if (parentSigBuf) {
-          attachments.push({
-            filename: `parent-signature-${contractRef}.png`,
-            content: parentSigBuf,
-            cid: "parent-signature",
-            contentType: "image/png",
-          });
-        }
+  // In-memory rate limit for booking confirmation emails (max 6 per 10 min per IP)
+  const bookingRateBuckets = new Map<string, number[]>();
+  const SITE_URL = "https://rexsoccertraining.com";
+  const CONTRACT_URL = "https://rexsoccertraining.com/contract";
 
-        const fromAddress = process.env.CONTRACT_EMAIL_FROM?.trim() || `"REX Soccer Training" <${smtpUser}>`;
-        await transporter.sendMail({
-          from: fromAddress,
-          to: CONTRACT_RECIPIENT,
-          subject,
-          text: textBody,
-          html: htmlBody,
-          attachments,
-        });
+  app.post("/api/bookings/confirm-email", async (req, res) => {
+    const ip = (req.ip || req.socket.remoteAddress || "unknown").slice(0, 64);
+    const now = Date.now();
+    const recent = (bookingRateBuckets.get(ip) || []).filter((t) => now - t < 10 * 60 * 1000);
+    if (recent.length >= 6) {
+      res.status(429).json({ emailed: false, reason: "rate_limited" });
+      return;
+    }
+    recent.push(now);
+    bookingRateBuckets.set(ip, recent);
 
-        res.json({ emailed: true });
-        return;
-      } catch (err) {
-        console.error("SMTP delivery failed:", err);
-        res.json({ emailed: false, reason: "provider_error" });
-        return;
-      }
+    const body = req.body ?? {};
+    const strField = (val: unknown, max: number): string =>
+      typeof val === "string" ? val.trim().slice(0, max) : "";
+
+    const bookingRef = strField(body.bookingRef, 32) || "REX-BOOKING";
+    const playerName = strField(body.playerName, 100);
+    const email = strField(body.email, 256);
+    const packageLabel = strField(body.packageLabel, 160);
+    const preferredLocation = strField(body.preferredLocation, 160);
+    const preferredDate = strField(body.preferredDate, 20);
+    const preferredTime = strField(body.preferredTime, 100);
+    const phone = strField(body.phone, 32);
+    const notes = strField(body.notes, 1000);
+
+    const emailRe = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    const isoDateRe = /^\d{4}-\d{2}-\d{2}$/;
+    if (
+      !playerName ||
+      !emailRe.test(email) ||
+      !packageLabel ||
+      !preferredLocation ||
+      !isoDateRe.test(preferredDate) ||
+      !preferredTime
+    ) {
+      res.status(400).json({ emailed: false, reason: "invalid_payload" });
+      return;
     }
 
-    // No email provider configured yet; Firestore copy is already saved safely
-    res.json({ emailed: false, reason: "email_not_configured" });
+    const subject = `Booking Confirmation — REX Soccer Training (${bookingRef})`;
+    const textBody = [
+      `Hi ${playerName},`,
+      "",
+      "Thank you for booking with REX Soccer Training! This email confirms we have received your training request.",
+      "",
+      "BOOKING DETAILS",
+      `Reference: ${bookingRef}`,
+      `Package: ${packageLabel}`,
+      `Location: ${preferredLocation}`,
+      `Preferred Date: ${preferredDate}`,
+      `Time Window: ${preferredTime}`,
+      ...(phone ? [`Phone: ${phone}`] : []),
+      ...(notes ? [`Notes: ${notes}`] : []),
+      "",
+      "NEXT STEP — SIGN YOUR PARTICIPANT WAIVER",
+      "Before your first session, please complete and sign the Rex Soccer Training Participant Waiver & Registration Form here:",
+      CONTRACT_URL,
+      "",
+      `Questions? Reply to this email or contact us at ${CONTRACT_RECIPIENT}.`,
+      `REX Soccer Training • ${SITE_URL}`,
+    ].join("\n");
+
+    const htmlBody = `
+      <div style="font-family:Arial,Helvetica,sans-serif;max-width:640px;margin:0 auto;color:#111827;line-height:1.55;">
+        <div style="background:#000000;color:#ffffff;padding:28px 24px;border-radius:12px 12px 0 0;">
+          <p style="margin:0 0 6px;font-size:11px;letter-spacing:2.5px;text-transform:uppercase;color:#caeafa;font-weight:700;">REX Soccer Training</p>
+          <h1 style="margin:0;font-size:22px;letter-spacing:-0.3px;">Booking Confirmation</h1>
+          <p style="margin:8px 0 0;font-size:13px;color:#d4d4d8;">Reference: ${escapeHtml(bookingRef)}</p>
+        </div>
+        <div style="border:1px solid #e4e4e7;border-top:none;padding:28px 24px;border-radius:0 0 12px 12px;background:#ffffff;">
+          <p style="margin:0 0 14px;font-size:15px;">Hi <strong>${escapeHtml(playerName)}</strong>,</p>
+          <p style="margin:0 0 20px;font-size:14px;color:#3f3f46;">
+            Thank you for booking with <strong>REX Soccer Training</strong>! This is a confirmation that we received your training request with the details below. Our coaching team will follow up shortly to finalize your slot.
+          </p>
+
+          <div style="background:#f9fafb;border:1px solid #e4e4e7;border-radius:10px;padding:16px 18px;margin-bottom:24px;">
+            <p style="margin:0 0 10px;font-size:11px;font-weight:700;letter-spacing:1.4px;text-transform:uppercase;color:#71717a;">Session Details</p>
+            <p style="margin:5px 0;font-size:14px;"><strong>Package:</strong> ${escapeHtml(packageLabel)}</p>
+            <p style="margin:5px 0;font-size:14px;"><strong>Location:</strong> ${escapeHtml(preferredLocation)}</p>
+            <p style="margin:5px 0;font-size:14px;"><strong>Preferred Date:</strong> ${escapeHtml(preferredDate)}</p>
+            <p style="margin:5px 0;font-size:14px;"><strong>Time Window:</strong> ${escapeHtml(preferredTime)}</p>
+            ${phone ? `<p style="margin:5px 0;font-size:14px;"><strong>Phone:</strong> ${escapeHtml(phone)}</p>` : ""}
+            ${notes ? `<p style="margin:5px 0;font-size:14px;"><strong>Notes:</strong> ${escapeHtml(notes)}</p>` : ""}
+          </div>
+
+          <div style="background:#09090b;color:#ffffff;border-radius:10px;padding:22px 20px;text-align:center;margin-bottom:22px;">
+            <p style="margin:0 0 6px;font-size:11px;font-weight:700;letter-spacing:1.8px;text-transform:uppercase;color:#caeafa;">Required Before First Session</p>
+            <p style="margin:0 0 16px;font-size:14px;color:#e4e4e7;">Please review and sign the Participant Waiver &amp; Registration Form.</p>
+            <a href="${CONTRACT_URL}" style="display:inline-block;background:#caeafa;color:#000000;text-decoration:none;font-weight:800;font-size:12px;letter-spacing:1.2px;text-transform:uppercase;padding:12px 26px;border-radius:999px;">
+              Sign Participant Waiver
+            </a>
+            <p style="margin:14px 0 0;font-size:11px;color:#a1a1aa;word-break:break-all;">${CONTRACT_URL}</p>
+          </div>
+
+          <p style="margin:0;font-size:13px;color:#71717a;">
+            Questions or need to reschedule? Email <a href="mailto:${CONTRACT_RECIPIENT}" style="color:#0284c7;text-decoration:none;font-weight:600;">${CONTRACT_RECIPIENT}</a>.
+          </p>
+        </div>
+      </div>
+    `;
+
+    // Send confirmation email to the user
+    const userResult = await sendEmailMessage({
+      to: email,
+      subject,
+      text: textBody,
+      html: htmlBody,
+      replyTo: CONTRACT_RECIPIENT,
+    });
+
+    // Best-effort copy to info.rexsoccer@gmail.com when configured so the coach sees every new booking immediately
+    if (userResult.emailed) {
+      await sendEmailMessage({
+        to: CONTRACT_RECIPIENT,
+        subject: `New Booking: ${playerName} — ${preferredDate} (${bookingRef})`,
+        text: `New booking submitted on ${SITE_URL}\n\nCustomer Email: ${email}\n${textBody}`,
+        html: `<p style="font-family:Arial,sans-serif;font-size:13px;color:#3f3f46;margin:0 0 12px;"><strong>Customer Email:</strong> ${escapeHtml(email)}</p>${htmlBody}`,
+        replyTo: email,
+      });
+    }
+
+    res.json(userResult);
   });
 
   // Vite middleware for development

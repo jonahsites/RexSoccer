@@ -21,6 +21,7 @@ import {
   formatPhoneNumber,
 } from '../../data/waiverContent';
 import { useSiteContent } from '../../contexts/SiteContentContext';
+import { downloadContractPdf } from '../../utils/generateContractPdf';
 import { SignaturePad } from './SignaturePad';
 import { Footer } from '../builder/Footer';
 
@@ -217,7 +218,7 @@ export const ContractPage: React.FC<ContractPageProps> = ({ onBackHome }) => {
         emailReason = 'email_request_failed';
       }
 
-      setReceipt({
+      const nextReceipt: SubmittedReceipt = {
         contractRef,
         docId: docRef.id,
         emailed,
@@ -232,7 +233,29 @@ export const ContractPage: React.FC<ContractPageProps> = ({ onBackHome }) => {
         participantSignature: firestorePayload.participantSignature,
         parentSignature: firestorePayload.parentSignature,
         signingDate: firestorePayload.signingDate,
-      });
+      };
+
+      setReceipt(nextReceipt);
+
+      // Automatically download a formatted PDF copy of the signed waiver
+      try {
+        downloadContractPdf({
+          contractRef: nextReceipt.contractRef,
+          waiverVersion: WAIVER_VERSION,
+          participantName: nextReceipt.participantName,
+          dateOfBirth: nextReceipt.dateOfBirth,
+          isMinor: nextReceipt.isMinor,
+          parentName: nextReceipt.parentName,
+          parentPhone: nextReceipt.parentPhone,
+          emergencyName: nextReceipt.emergencyName,
+          emergencyPhone: nextReceipt.emergencyPhone,
+          participantSignature: nextReceipt.participantSignature,
+          parentSignature: nextReceipt.parentSignature,
+          signingDate: nextReceipt.signingDate,
+        });
+      } catch {
+        // Confirmation screen still provides manual Download PDF & Print buttons
+      }
 
       window.scrollTo({ top: 0, behavior: 'smooth' });
     } catch (err) {
@@ -276,15 +299,20 @@ export const ContractPage: React.FC<ContractPageProps> = ({ onBackHome }) => {
 
   const handleDownloadCopy = () => {
     if (!receipt) return;
-    const blob = new Blob([buildPlainTextCopy(receipt)], { type: 'text/plain;charset=utf-8' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `REX-Soccer-Waiver-${receipt.contractRef}.txt`;
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    URL.revokeObjectURL(url);
+    downloadContractPdf({
+      contractRef: receipt.contractRef,
+      waiverVersion: WAIVER_VERSION,
+      participantName: receipt.participantName,
+      dateOfBirth: receipt.dateOfBirth,
+      isMinor: receipt.isMinor,
+      parentName: receipt.parentName,
+      parentPhone: receipt.parentPhone,
+      emergencyName: receipt.emergencyName,
+      emergencyPhone: receipt.emergencyPhone,
+      participantSignature: receipt.participantSignature,
+      parentSignature: receipt.parentSignature,
+      signingDate: receipt.signingDate,
+    });
   };
 
   const mailtoHref = receipt
@@ -364,15 +392,15 @@ export const ContractPage: React.FC<ContractPageProps> = ({ onBackHome }) => {
                 <p className="text-sm text-white/65 max-w-lg mx-auto leading-relaxed">
                   {receipt.emailed ? (
                     <>
-                      Your signed waiver has been securely saved and emailed directly to{' '}
-                      <span className="text-white font-semibold">{WAIVER_RECIPIENT_EMAIL}</span>.
+                      Your signed waiver has been saved, downloaded as a PDF, and emailed directly
+                      to <span className="text-white font-semibold">{WAIVER_RECIPIENT_EMAIL}</span>.
                     </>
                   ) : (
                     <>
-                      Your signed waiver is safely recorded in the REX Soccer system for{' '}
-                      <span className="text-white font-semibold">{WAIVER_RECIPIENT_EMAIL}</span>.
-                      Automatic email delivery is not configured yet—you can also send a copy now
-                      using the email button below.
+                      Your signed waiver has been saved and downloaded as a PDF for your records.
+                      You can also re-download it or send a copy to{' '}
+                      <span className="text-white font-semibold">{WAIVER_RECIPIENT_EMAIL}</span>{' '}
+                      below.
                     </>
                   )}
                 </p>
@@ -477,7 +505,7 @@ export const ContractPage: React.FC<ContractPageProps> = ({ onBackHome }) => {
                   className="inline-flex items-center gap-2 px-5 py-3 rounded-xl bg-white/10 hover:bg-white/20 text-white font-black text-xs uppercase tracking-widest transition-colors cursor-pointer"
                 >
                   <Download className="w-4 h-4" />
-                  Download Copy
+                  Download PDF
                 </button>
                 <button
                   type="button"
