@@ -24,7 +24,21 @@ import { MerchPage } from './components/builder/MerchPage';
 // Console & Custom Templates
 import { CustomTemplatePage } from './components/console/CustomTemplatePage';
 import { ConsoleGateAndStudio } from './components/console/ConsoleStudioBar';
+import { ContractPage } from './components/contract/ContractPage';
 import { BuiltInPageId } from './types/siteContent';
+
+function isContractLocation(): boolean {
+  const pathname = window.location.pathname.replace(/\/+$/, '').toLowerCase();
+  const hash = window.location.hash.toLowerCase();
+  const params = new URLSearchParams(window.location.search);
+  return (
+    pathname === '/contract' ||
+    pathname.startsWith('/contract/') ||
+    hash === '#/contract' ||
+    hash.startsWith('#/contract/') ||
+    params.get('contract') === '1'
+  );
+}
 
 function isConsoleLocation(): boolean {
   const pathname = window.location.pathname.replace(/\/+$/, '');
@@ -173,10 +187,12 @@ const SiteShell: React.FC<{
 
 function App() {
   const [isConsoleMode, setIsConsoleMode] = useState<boolean>(() => isConsoleLocation());
+  const [isContractRoute, setIsContractRoute] = useState<boolean>(() => isContractLocation());
 
   useEffect(() => {
     const syncPath = () => {
       setIsConsoleMode(isConsoleLocation());
+      setIsContractRoute(isContractLocation());
     };
 
     const handleNavigatePath = (e: Event) => {
@@ -185,6 +201,7 @@ function App() {
         window.history.pushState({}, '', nextPath);
       }
       setIsConsoleMode(isConsoleLocation());
+      setIsContractRoute(isContractLocation());
     };
 
     window.addEventListener('popstate', syncPath);
@@ -200,13 +217,24 @@ function App() {
   const handleExitConsole = () => {
     window.history.pushState({}, '', '/');
     setIsConsoleMode(false);
+    setIsContractRoute(false);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const handleExitContract = () => {
+    window.history.pushState({}, '', '/');
+    setIsContractRoute(false);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   return (
     <FirebaseProvider>
       <SiteContentProvider isConsoleMode={isConsoleMode}>
-        <SiteShell isConsoleMode={isConsoleMode} onExitConsole={handleExitConsole} />
+        {isContractRoute ? (
+          <ContractPage onBackHome={handleExitContract} />
+        ) : (
+          <SiteShell isConsoleMode={isConsoleMode} onExitConsole={handleExitConsole} />
+        )}
       </SiteContentProvider>
     </FirebaseProvider>
   );

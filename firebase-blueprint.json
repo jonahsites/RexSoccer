@@ -51,6 +51,43 @@
         "updatedBy": { "type": "string", "description": "Admin UID who published the update" }
       },
       "required": ["content", "hiddenPages", "customPages", "updatedAt", "updatedBy"]
+    },
+    "signed_contracts": {
+      "title": "Signed Contract",
+      "description": "Completed Rex Soccer Training Participant Waiver & Registration Form",
+      "type": "object",
+      "properties": {
+        "contractRef": { "type": "string", "maxLength": 32, "description": "Short reference ID" },
+        "waiverVersion": { "type": "string", "maxLength": 32, "description": "Waiver version identifier" },
+        "participantFirstName": { "type": "string", "maxLength": 100, "description": "Participant first name" },
+        "participantLastName": { "type": "string", "maxLength": 100, "description": "Participant last name" },
+        "dateOfBirth": { "type": "string", "maxLength": 20, "description": "Participant date of birth (YYYY-MM-DD)" },
+        "isMinor": { "type": "boolean", "description": "Whether participant is under 18 at signing" },
+        "parentFirstName": { "type": "string", "maxLength": 100, "description": "Parent/guardian first name" },
+        "parentLastName": { "type": "string", "maxLength": 100, "description": "Parent/guardian last name" },
+        "parentPhone": { "type": "string", "maxLength": 32, "description": "Parent/guardian phone number" },
+        "emergencyFirstName": { "type": "string", "maxLength": 100, "description": "Emergency contact first name" },
+        "emergencyLastName": { "type": "string", "maxLength": 100, "description": "Emergency contact last name" },
+        "emergencyPhone": { "type": "string", "maxLength": 32, "description": "Emergency contact phone number" },
+        "participantSignature": { "type": "string", "maxLength": 180000, "description": "PNG data URL for participant signature" },
+        "parentSignature": { "type": "string", "maxLength": 180000, "description": "PNG data URL for parent/guardian signature" },
+        "signingDate": { "type": "string", "maxLength": 20, "description": "Date signed (YYYY-MM-DD)" },
+        "agreedToTerms": { "type": "boolean", "description": "Confirmation that waiver terms were read and accepted" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server submission timestamp" }
+      },
+      "required": [
+        "participantFirstName",
+        "participantLastName",
+        "dateOfBirth",
+        "isMinor",
+        "emergencyFirstName",
+        "emergencyLastName",
+        "emergencyPhone",
+        "signingDate",
+        "agreedToTerms",
+        "waiverVersion",
+        "createdAt"
+      ]
     }
   },
   "firestore": {
@@ -69,6 +106,10 @@
     "/site_settings/{settingId}": {
       "schema": "site_settings",
       "description": "Published live website configuration and custom pages"
+    },
+    "/signed_contracts/{contractId}": {
+      "schema": "signed_contracts",
+      "description": "Immutable signed participant waivers (public create, admin-only read/delete)"
     }
   }
 }

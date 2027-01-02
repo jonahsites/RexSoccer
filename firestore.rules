@@ -48,6 +48,15 @@ service cloud.firestore {
       return email is string && email.size() <= 256 && email.matches('^[^@]+@[^@]+\\.[^@]+$');
     }
 
+    function isValidSignature(val) {
+      return val is string && val.size() <= 180000 &&
+             (val.size() == 0 || val.matches('^data:image/png;base64,[A-Za-z0-9+/=]+$'));
+    }
+
+    function isValidIsoDate(val) {
+      return val is string && val.size() == 10 && val.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$');
+    }
+
     // ===============================================================
     // Validation Helpers (Pillar 2)
     // ===============================================================
@@ -92,6 +101,64 @@ service cloud.firestore {
              (data.customPages.size() == 0 || data.customPages[0] is map) &&
              data.updatedAt == request.time &&
              data.updatedBy is string && data.updatedBy == request.auth.uid;
+    }
+
+    function isValidSignedContract(data) {
+      return data.keys().hasAll([
+               'participantFirstName',
+               'participantLastName',
+               'dateOfBirth',
+               'isMinor',
+               'emergencyFirstName',
+               'emergencyLastName',
+               'emergencyPhone',
+               'signingDate',
+               'agreedToTerms',
+               'waiverVersion',
+               'createdAt'
+             ]) &&
+             data.keys().hasOnly([
+               'contractRef',
+               'waiverVersion',
+               'participantFirstName',
+               'participantLastName',
+               'dateOfBirth',
+               'isMinor',
+               'parentFirstName',
+               'parentLastName',
+               'parentPhone',
+               'emergencyFirstName',
+               'emergencyLastName',
+               'emergencyPhone',
+               'participantSignature',
+               'parentSignature',
+               'signingDate',
+               'agreedToTerms',
+               'createdAt'
+             ]) &&
+             (!('contractRef' in data) || (data.contractRef is string && data.contractRef.size() <= 32)) &&
+             data.waiverVersion is string && data.waiverVersion.size() > 0 && data.waiverVersion.size() <= 32 &&
+             data.participantFirstName is string && data.participantFirstName.size() > 0 && data.participantFirstName.size() <= 100 &&
+             data.participantLastName is string && data.participantLastName.size() > 0 && data.participantLastName.size() <= 100 &&
+             isValidIsoDate(data.dateOfBirth) &&
+             data.isMinor is bool &&
+             (!('parentFirstName' in data) || (data.parentFirstName is string && data.parentFirstName.size() <= 100)) &&
+             (!('parentLastName' in data) || (data.parentLastName is string && data.parentLastName.size() <= 100)) &&
+             (!('parentPhone' in data) || (data.parentPhone is string && data.parentPhone.size() <= 32)) &&
+             data.emergencyFirstName is string && data.emergencyFirstName.size() > 0 && data.emergencyFirstName.size() <= 100 &&
+             data.emergencyLastName is string && data.emergencyLastName.size() > 0 && data.emergencyLastName.size() <= 100 &&
+             data.emergencyPhone is string && data.emergencyPhone.size() >= 7 && data.emergencyPhone.size() <= 32 &&
+             (!('participantSignature' in data) || isValidSignature(data.participantSignature)) &&
+             (!('parentSignature' in data) || isValidSignature(data.parentSignature)) &&
+             isValidIsoDate(data.signingDate) &&
+             data.agreedToTerms == true &&
+             data.createdAt == request.time &&
+             (!data.isMinor || (
+               'parentFirstName' in data && data.parentFirstName.size() > 0 &&
+               'parentLastName' in data && data.parentLastName.size() > 0 &&
+               'parentPhone' in data && data.parentPhone.size() >= 7 &&
+               'parentSignature' in data && data.parentSignature.size() > 0
+             ));
     }
 
     // ===============================================================
@@ -157,6 +224,17 @@ service cloud.firestore {
       allow create: if isAdmin() && isValidId(settingId) && settingId == 'live' && isValidSiteSettings(incoming());
       allow update: if isAdmin() && isValidId(settingId) && settingId == 'live' && isValidSiteSettings(incoming());
       allow delete: if isAdmin() && isValidId(settingId);
+    }
+
+    // Signed Contracts (Participant Waivers): Public immutable create, Admin-only read/delete
+    match /signed_contracts/{contractId} {
+      allow get, list: if isAdmin();
+
+      allow create: if isValidSignedContract(incoming()) && isValidId(contractId);
+
+      // Signed legal waivers cannot be modified after submission
+      allow update: if false;
+      allow delete: if isAdmin();
     }
   }
 }

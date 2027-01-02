@@ -200,6 +200,17 @@ export const Footer = ({ backgroundColor = "bg-black" }: { backgroundColor?: str
               className="text-[#555c69] text-xs"
             />
             <a
+              href="/contract"
+              onClick={(e) => {
+                e.preventDefault();
+                window.dispatchEvent(new CustomEvent('navigatePath', { detail: '/contract' }));
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+              }}
+              className="text-[#555c69] hover:text-ice-blue text-[11px] uppercase tracking-widest transition-colors"
+            >
+              Waiver
+            </a>
+            <a
               href="/console"
               onClick={(e) => {
                 e.preventDefault();

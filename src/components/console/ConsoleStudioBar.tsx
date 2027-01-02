@@ -3,6 +3,7 @@ import {
   CheckCircle2,
   Eye,
   ExternalLink,
+  FileSignature,
   Layers,
   Loader2,
   LogOut,
@@ -18,6 +19,7 @@ import { useFirebase } from '../../contexts/FirebaseContext';
 import { useSiteContent } from '../../contexts/SiteContentContext';
 import { BUILT_IN_PAGES } from '../../data/defaultSiteContent';
 import { ImageEditorModal, PagesManagerModal, TextEditorModal } from './ConsoleModals';
+import { SignedContractsModal } from './SignedContractsModal';
 
 export const ConsoleGateAndStudio: React.FC<{
   currentPage: string;
@@ -39,6 +41,7 @@ export const ConsoleGateAndStudio: React.FC<{
   } = useSiteContent();
 
   const [showPagesModal, setShowPagesModal] = useState(false);
+  const [showWaiversModal, setShowWaiversModal] = useState(false);
   const [confirmResetOpen, setConfirmResetOpen] = useState(false);
   const [dockCollapsed, setDockCollapsed] = useState(false);
   const [justPublished, setJustPublished] = useState(false);
@@ -269,6 +272,15 @@ export const ConsoleGateAndStudio: React.FC<{
 
                 <button
                   type="button"
+                  onClick={() => setShowWaiversModal(true)}
+                  className="px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-white text-[11px] font-black uppercase tracking-wider inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+                >
+                  <FileSignature className="w-3.5 h-3.5 text-ice-blue" />
+                  Waivers
+                </button>
+
+                <button
+                  type="button"
                   onClick={() => setIsEditMode(!isEditMode)}
                   className={`px-3 py-1.5 rounded-lg text-[11px] font-black uppercase tracking-wider inline-flex items-center gap-1.5 transition-colors cursor-pointer border ${
                     isEditMode
@@ -375,6 +387,10 @@ export const ConsoleGateAndStudio: React.FC<{
         onClose={() => setShowPagesModal(false)}
         currentPage={currentPage}
         onSelectPage={onSelectPage}
+      />
+      <SignedContractsModal
+        isOpen={showWaiversModal}
+        onClose={() => setShowWaiversModal(false)}
       />
 
       {/* Reset Confirmation Modal */}
